@@ -1,5 +1,11 @@
 # Writs and Favors
 
+## 0.23.2
+
+- Merchant's Favor: crates and items you already have are no longer counted as free. They are used before buying more of the same, but at what they would sell for on the Auction House, so the plan no longer fills one of your crates with 4g of Large Radiant Shards because the shards were in your bags. Before, those crates were part of the plan's Favor but not on the buy list, so you could hand in everything you bought and still come up short.
+- Merchant's Favor: when the plan does use your own crates, it says so ("36 to buy, 4 of your own crates: fill and hand in all 40") and lists what of yours it uses and what that is worth.
+- Buying: when a price has gone up more than 25% since the scan, the Buy button turns red and shows the rise ("Price up 32%: Buy 20 for 4g 3s"). Clicking it buys; Skip skips. The separate Anyway button is gone, and the table's Buy button works the same way.
+
 ## 0.23.1
 
 - Merchant's Favor: the money back from a Sealed crate hand-in was wrong. It is 50c for each Favor the crate gives, so a crafted crate pays twice what a gathered crate of the same tier pays: gathered 2s 50c, 5s, 7s 50c and 10s, crafted 5s, 10s, 15s and 20s (Apprentice to Artisan). The addon had 5s, 7s 50c, 10s and 12s 50c for both, so it promised too much back for gathered crates and too little for crafted ones. The plan, its "Back from hand-ins", the tooltips, the table and the hand-in tracker all use the right amounts now, and the plan may pick different crates.

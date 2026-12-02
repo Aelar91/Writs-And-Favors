@@ -1031,12 +1031,13 @@ function refreshBody(msg, err)
 	if p and Buy.Step() == 'ready' then
 		ui.buy:SetText(Buy.Label())
 		ui.buy:Enable()
-		ui.anyway:SetShown(p.over and true or false)
+		if ui.buy.Warn then ui.buy:Warn(p.over) end
 	else
 		ui.buy:SetText(p and Buy.Label() or (list and cur > n and n > 0 and 'All bought' or 'Buy'))
 		ui.buy:Disable()
-		ui.anyway:Hide()
+		if ui.buy.Warn then ui.buy:Warn(false) end
 	end
+	ui.anyway:Hide()
 end
 
 local function noPlan(why, msg, rows)
@@ -1431,12 +1432,24 @@ local function favorNow(noBuy)
 	local crates = 0
 	for _, c in ipairs(fp.crates) do crates = crates + c.count end
 	local age = db.favorAt and math.floor(((GetServerTime and GetServerTime() or time()) - db.favorAt) / 60)
+	local mine = 0
+	for _, c in ipairs(fp.crates) do mine = mine + (c.mine or 0) end
 	local sum = ''
+	if mine > 0 then sum = ('\n%s%d to buy, %d of your own crates: fill and hand in all %d|r'):format(GOLD, crates - mine, mine, crates) end
+	if #(fp.used or {}) > 0 then
+		local names, worth = {}, 0
+		for i, u in ipairs(fp.used) do
+			worth = worth + u.worth
+			if i <= 3 then names[#names + 1] = u.n .. ' x ' .. ((W.names[u.item] or ('item ' .. u.item)):gsub('^Waylaid Crate: ', '')) end
+		end
+		if #fp.used > 3 then names[#names + 1] = (#fp.used - 3) .. ' more' end
+		sum = sum .. ('\n%sUses what you have: %s (worth %s on the AH)|r'):format(MUTED, table.concat(names, ', '), Plan.Money(worth))
+	end
 	if favorHeldNow > 0 or bonus > 0 then
 		local parts = { commas(fp.got) .. ' from crates' }
 		if favorHeldNow > 0 then parts[#parts + 1] = commas(favorHeldNow) .. ' you hold' end
 		if bonus > 0 then parts[#parts + 1] = bonus .. ' from the Shipping Label' end
-		sum = ('\n%s= %s Favor: %s|r'):format(MUTED, commas(fp.got + favorHeldNow + bonus), table.concat(parts, ' + '))
+		sum = sum .. ('\n%s= %s Favor: %s|r'):format(MUTED, commas(fp.got + favorHeldNow + bonus), table.concat(parts, ' + '))
 	end
 	ui.summary:SetText(('%s%d crate%s for +%s Merchant\'s Favor|r%s\nCost to buy: %s%s|r\nBack from hand-ins: %s%s|r\n%s%s|r%s')
 		:format(WHITE, crates, crates == 1 and '' or 's', commas(fp.got), sum, GOLD, Plan.Money(spend), GREEN, Plan.Money(fp.back),
@@ -1462,7 +1475,7 @@ local function favorNow(noBuy)
 	tip[#tip + 1] = { 'Net cost', Plan.Money(fp.cost) .. ' (' .. Plan.Money(fp.got > 0 and fp.cost / fp.got or 0) .. ' a Favor)' }
 	if plan.fillHeld then
 		local fh = plan.fillHeld
-		tip[#tip + 1] = 'Your crates count as free, so the plan fills one of yours whenever that is the cheapest Favor. Where it buys another kind instead, that crate and its bundle together cost less than the bundle for yours.'
+		tip[#tip + 1] = 'What you have (crates and their items) is used before buying more of the same, but it counts at what it would sell for on the Auction House, not as free. So the plan fills one of your crates only when that is the cheapest Favor even counting what its items would sell for.'
 		tip[#tip + 1] = { 'Empty crates you hold', tostring(fh.held) }
 		tip[#tip + 1] = { 'Filled by this plan', tostring(fh.used or 0) }
 		if fh.fill > 0 then tip[#tip + 1] = { 'Filling ' .. fh.fill .. ' of yours', '+' .. commas(fh.favor) .. ' Favor, ' .. Plan.Money(fh.cost) } end

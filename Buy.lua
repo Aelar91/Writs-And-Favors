@@ -36,6 +36,7 @@ local function setPending(p)
 	else msg = ('Ready: %d %s for %s'):format(p.qty, name, M(p.total)) end
 	if p.stage ~= 'start' and e.plan and math.abs(p.each - e.plan) > e.plan * 0.05 then
 		msg = ('%s: was %s, now %s each%s'):format(name, M(e.plan), M(p.each), p.why and (' (' .. p.why .. ')') or '')
+		if p.over then msg = msg .. ': the red button buys at this price, or Skip' end
 	end
 	changed(msg)
 end
@@ -44,8 +45,9 @@ function Buy.Label()
 	if not p then return nil end
 	if p.stage == 'start' then return ('Check price: %d for ~%s'):format(p.qty, M(p.total)) end
 	local e = entry()
-	if e and p.kind == 'item' and left(e) > 1 then return ('Buy 1 for %s (%d to go)'):format(M(p.total), left(e)) end
-	return ('Buy %d for %s'):format(p.qty, M(p.total))
+	local up = p.over and e and e.plan and e.plan > 0 and ('Price up %d%%: '):format(math.floor((p.each / e.plan - 1) * 100 + 0.5)) or ''
+	if e and p.kind == 'item' and left(e) > 1 then return ('%sBuy 1 for %s (%d to go)'):format(up, M(p.total), left(e)) end
+	return ('%sBuy %d for %s'):format(up, p.qty, M(p.total))
 end
 
 local function ask(e, try, what, send, check)
@@ -230,7 +232,8 @@ function Buy.Click(anyway)
 		end)
 		return
 	end
-	if p.over and not anyway then return changed(('%s is %s each now (planned %s): click Anyway, or Skip'):format(e.name, M(p.each), M(e.plan))) end
+	-- A price well over the plan turns the Buy button red with the rise on it (UI); clicking that red button is the go-ahead.
+	if p.over then log(('%s bought over the plan: %s each (planned %s)'):format(e.name, M(p.each), M(e.plan))) end
 	if GetMoney() < p.total then return changed('Not enough gold for ' .. e.name) end
 	step = 'buying'
 	if p.kind == 'commodity' then C_AuctionHouse.ConfirmCommoditiesPurchase(e.id, p.qty)

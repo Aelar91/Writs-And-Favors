@@ -829,27 +829,30 @@ function Plan.Favor(o)
 			if n > 0 then sealed = sealed + n * W.favor[kind][tier]; sealedCount[id] = n end
 		end
 	end
+	-- What you hold is used before buying more of the same, but it is not free: it is worth what it would sell for
+	-- (the cheapest listing), so 2 Large Radiant Shards in your bags still cost a crate their 4g when kinds are compared.
+	-- cost is the gold you pay; worth adds what you hold at that price.
 	local books, taken = {}, {}
 	local function book(id)
 		if not books[id] then
-			local b = {}
-			if (held[id] or 0) > 0 then b[1] = { 0, held[id] } end
-			for _, l in ipairs(o.ladder(id) or {}) do b[#b + 1] = l end
+			local b, lad = {}, o.ladder(id) or {}
+			if (held[id] or 0) > 0 then b[1] = { (not o.heldFree and lad[1] and lad[1][1]) or 0, held[id], true } end
+			for _, l in ipairs(lad) do b[#b + 1] = l end
 			books[id] = b
 		end
 		return books[id]
 	end
 	local function nextUnits(id, n)
-		local skip, left, cost, top, free = taken[id] or 0, n, 0, 0, 0
+		local skip, left, cost, worth, top, free = taken[id] or 0, n, 0, 0, 0, 0
 		for _, l in ipairs(book(id)) do
-			local u, q = l[1], l[2]
+			local u, q, mine = l[1], l[2], l[3]
 			local here = max(0, q - skip)
 			skip = max(0, skip - q)
 			if here > 0 then
 				local k = min(here, left)
-				cost, left = cost + k * u, left - k
-				if u == 0 then free = free + k else top = u end
-				if left == 0 then return { cost = cost, top = top, free = free } end
+				worth, left = worth + k * u, left - k
+				if mine then free = free + k else cost = cost + k * u; top = u end
+				if left == 0 then return { cost = cost, worth = worth, top = top, free = free } end
 			end
 		end
 		return nil
@@ -857,11 +860,11 @@ function Plan.Favor(o)
 	local plan, order, bought = {}, {}, {}
 	local function take(id, n, c)
 		taken[id] = (taken[id] or 0) + n
-		local b = bought[id] or { item = id, units = 0, cost = 0, top = 0, free = 0 }
-		b.units, b.cost, b.top, b.free = b.units + n, b.cost + c.cost, max(b.top, c.top), b.free + c.free
+		local b = bought[id] or { item = id, units = 0, cost = 0, worth = 0, top = 0, free = 0 }
+		b.units, b.cost, b.worth, b.top, b.free = b.units + n, b.cost + c.cost, b.worth + c.worth, max(b.top, c.top), b.free + c.free
 		bought[id] = b
 	end
-	local got, cost, backAll = sealed, 0, 0
+	local got, cost, worthAll, backAll = sealed, 0, 0, 0
 	while got < o.need do
 		local best
 		for _, c in ipairs(W.crates) do
@@ -872,7 +875,7 @@ function Plan.Favor(o)
 				for _, opt in ipairs(c[5]) do
 					local fill = nextUnits(opt[1], opt[2])
 					if fill then
-						local per = (box.cost + fill.cost - (W.money[kind][tier] or 0)) / favor
+						local per = (box.worth + fill.worth - (W.money[kind][tier] or 0)) / favor
 						if not best or per < best.per then best = { c = c, opt = opt, box = box, fill = fill, favor = favor, per = per } end
 					end
 				end
@@ -885,28 +888,33 @@ function Plan.Favor(o)
 		local back = W.money[c[3]][c[2]] or 0
 		local p = plan[c[1]]
 		if not p then
-			p = { id = c[1], tier = c[2], kind = c[3], type = c[4], favor = best.favor, count = 0, cost = 0, crateCost = 0, back = 0, bundles = {}, byItem = {} }
+			p = { id = c[1], tier = c[2], kind = c[3], type = c[4], favor = best.favor, count = 0, cost = 0, worth = 0, crateCost = 0, back = 0, mine = 0, bundles = {}, byItem = {} }
 			plan[c[1]] = p
 			order[#order + 1] = p
 		end
 		p.count = p.count + 1
 		p.cost = p.cost + best.box.cost + best.fill.cost - back
+		p.worth = p.worth + best.box.worth + best.fill.worth - back
 		p.back = p.back + back
 		p.crateCost = p.crateCost + best.box.cost
+		p.mine = p.mine + best.box.free
 		local bd = p.byItem[opt[1]]
 		if not bd then bd = { item = opt[1], n = opt[2], count = 0, cost = 0 }; p.byItem[opt[1]] = bd; p.bundles[#p.bundles + 1] = bd end
 		bd.count, bd.cost = bd.count + 1, bd.cost + best.fill.cost
 		got = got + best.favor
 		cost = cost + best.box.cost + best.fill.cost - back
+		worthAll = worthAll + best.box.worth + best.fill.worth - back
 		backAll = backAll + back
 	end
-	for _, p in ipairs(order) do p.perFavor = p.cost / (p.favor * p.count); p.byItem = nil end
+	for _, p in ipairs(order) do p.perFavor = p.worth / (p.favor * p.count); p.byItem = nil end
 	table.sort(order, function(a, b) return a.perFavor < b.perFavor end)
-	local buy = {}
+	local buy, used = {}, {}
 	for _, b in pairs(bought) do
 		local units = b.units - b.free
 		if units > 0 then buy[#buy + 1] = { item = b.item, units = units, cost = b.cost, top = b.top, held = b.free } end
+		if b.free > 0 then used[#used + 1] = { item = b.item, n = b.free, worth = b.worth - b.cost } end
 	end
 	table.sort(buy, function(a, b) return a.cost > b.cost end)
-	return { need = o.need, got = got, cost = cost, back = backAll, short = got < o.need, sealed = sealed, sealedCount = sealedCount, crates = order, buy = buy }
+	table.sort(used, function(a, b) if a.worth ~= b.worth then return a.worth > b.worth end return a.item < b.item end)
+	return { need = o.need, got = got, cost = cost, worth = worthAll, back = backAll, short = got < o.need, sealed = sealed, sealedCount = sealedCount, crates = order, buy = buy, used = used }
 end

@@ -349,9 +349,7 @@ function buyNow()
 	if not B.order then return startOrder(B.picked) end
 	local p = ns.Buy.Pending()
 	if not (p and ns.Buy.Step() == 'ready') then return end
-	local anyway = IsShiftKeyDown() or (p.over and B.overSeen == p)
-	if p.over and not anyway then B.overSeen = p end
-	ns.Buy.Click(anyway and true or false)
+	ns.Buy.Click(true)
 	drawBrowse()
 end
 local function drawBuy(rows)
@@ -364,13 +362,16 @@ local function drawBuy(rows)
 		local p = ns.Buy.Pending()
 		if p and ns.Buy.Step() == 'ready' then
 			local label = ns.Buy.Label() or 'Buy'
-			b:SetText((p.over and B.overSeen == p) and (label .. ' anyway') or label)
+			b:SetText(label)
 			b:Enable()
+			if b.Warn then b:Warn(p.over) end
 		else
 			b:SetText(B.order.title .. '...')
 			b:Disable()
+			if b.Warn then b:Warn(false) end
 		end
 	else
+		if b.Warn then b:Warn(false) end
 		local r = B.picked
 		local open = ns.Scan and ns.Scan.IsOpen and ns.Scan.IsOpen()
 		if not r then b:SetText('Click a row to buy it'); b:Disable()

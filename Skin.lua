@@ -83,10 +83,24 @@ function S.Button(parent, text, w, h, onClick, accent)
 	b.SetText = function(self, s) self.label:SetText(s) end
 	b.GetText = function(self) return self.label:GetText() end
 	b:SetText(text)
-	b:SetScript('OnEnter', function(self) if self:IsEnabled() then S.Box(self, C.hover, C.gold) end end)
-	b:SetScript('OnLeave', function(self) S.Box(self, C.panel, accent and { C.gold[1] * 0.6, C.gold[2] * 0.6, C.gold[3] * 0.6, 1 } or C.border) end)
-	b:SetScript('OnDisable', function(self) self.label:SetTextColor(C.muted[1], C.muted[2], C.muted[3]) end)
-	b:SetScript('OnEnable', function(self) local c = accent and C.gold or C.text; self.label:SetTextColor(c[1], c[2], c[3]) end)
+	local function rest(self)
+		if self.warn and self:IsEnabled() then return S.Box(self, { 0.32, 0.07, 0.07, 1 }, C.red) end
+		S.Box(self, C.panel, accent and { C.gold[1] * 0.6, C.gold[2] * 0.6, C.gold[3] * 0.6, 1 } or C.border)
+	end
+	local function ink(self)
+		local c = not self:IsEnabled() and C.muted or (self.warn and { 1, 0.82, 0.82 }) or (accent and C.gold) or C.text
+		self.label:SetTextColor(c[1], c[2], c[3])
+	end
+	b.Warn = function(self, on)
+		on = on and true or false
+		if self.warn == on then return end
+		self.warn = on
+		rest(self); ink(self)
+	end
+	b:SetScript('OnEnter', function(self) if self:IsEnabled() then S.Box(self, self.warn and { 0.45, 0.1, 0.1, 1 } or C.hover, self.warn and C.red or C.gold) end end)
+	b:SetScript('OnLeave', rest)
+	b:SetScript('OnDisable', function(self) rest(self); ink(self) end)
+	b:SetScript('OnEnable', function(self) rest(self); ink(self) end)
 	if onClick then b:SetScript('OnClick', onClick) end
 	return b
 end
