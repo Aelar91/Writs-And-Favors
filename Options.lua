@@ -6,12 +6,15 @@ ns.Options = Options
 local function s() return ns.db and ns.db.settings end
 
 Options.items = {
-	{ key = 'tooltips', text = 'Prices on item tooltips',
-	  tip = 'Hovering a writ, a writ\'s item, a Waylaid Crate or something that fills one shows what it costs you and what it gives. Off: those tooltips are left as the game has them.',
-	  get = function() return s().tooltips ~= false end, set = function(v) s().tooltips = v and true or false end },
+	{ key = 'tooltips', text = 'Add Writs and Favors lines to item tooltips',
+	  tip = 'Hovering a writ, a writ\'s item, a Waylaid Crate or something that fills one adds what it costs you and what it gives, under a Writs and Favors heading. Off: nothing is added, and item tooltips are as the game has them. /writs tooltip does the same, and so does the tick box under the panel\'s cog.',
+	  get = function() return s().tooltips ~= false end, set = function(v) if ns.SetTooltips then ns.SetTooltips(v) else s().tooltips = v and true or false end end },
 	{ key = 'myLevel', text = 'Only plan writ hand-ins for my level',
 	  tip = 'Below level 45 the plan takes you to Friendly with the quickest hand-ins near home (Horde: Ashenvale, the south of Felwood, Stonetalon), adding others only if those are not enough; from 45 it goes to zones up to 3 levels above yours. Off: any hand-in, wherever it is.',
 	  get = function() return not s().allZones end, set = function(v) s().allZones = (not v) or nil end },
+	{ key = 'ahOpen', text = 'Open the panel with the Auction House',
+	  tip = 'On: the panel opens each time you open the Auction House. Off: it stays shut until you click the button at the top left of the Auction House (or type /writs). Nothing is scanned until you click Scan.',
+	  get = function() return s().ahOpen and true or false end, set = function(v) s().ahOpen = v and true or nil end },
 	{ key = 'minimap', text = 'Minimap button',
 	  tip = 'The button on the minimap: left-click for the panel, right-click for the table of every writ and crate. Off: /writs still opens the panel.',
 	  get = function() return not s().minimapHide end, set = function(v) s().minimapHide = (not v) or nil; if ns.ShowMinimap then ns.ShowMinimap() end end },

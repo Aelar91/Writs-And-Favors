@@ -211,6 +211,7 @@ local function shownRoute()
 	return plan and plan.route
 end
 
+
 local function useFlights()
 	if not (ns.Net and D.G) then return 0 end
 	local known, unread = State.Flights(db)
@@ -437,10 +438,13 @@ local function build()
 		ui.optsBtn:HookScript('OnLeave', function() GameTooltip:Hide() end)
 	end
 	ui.optsBtn:SetPoint('RIGHT', ui.browseBtn, 'LEFT', -4, 0)
-	f:SetScript('OnHide', function()
+	f:SetScript('OnHide', function(self)
 		if ns.Recipes and ns.Recipes.Shown() then ns.Recipes.Toggle(false) end
 		if ns.Tour then ns.Tour.Closed() end
+		if ns.AHState then ns.AHState() end
+		if not self:IsShown() and Scan.Busy() and Scan.Stop then Scan.Stop('Stopped: the panel was closed') end
 	end)
+	f:SetScript('OnShow', function() if ns.AHState then ns.AHState() end end)
 
 	ui.faction = S.Text(f, 13); ui.faction:SetPoint('TOPLEFT', PAD, -44)
 	ui.standing = S.Text(f, 12, C.muted, 'RIGHT'); ui.standing:SetPoint('TOPRIGHT', -PAD, -45)
@@ -737,7 +741,7 @@ local function build()
 
 	local op = CreateFrame('Frame', nil, f)
 	op:SetFrameStrata('DIALOG')
-	op:SetSize(260, 190)
+	op:SetSize(260, 220)
 	op:SetPoint('TOPRIGHT', f, 'TOPRIGHT', -4, -34)
 	S.Box(op, C.panel, C.gold)
 	local function row(text, y) local t = S.Text(op, 11, C.muted); t:SetPoint('TOPLEFT', 10, y); t:SetText(text); return t end
@@ -772,6 +776,26 @@ local function build()
 	local smaller = S.Button(op, 'A-', 34, 22, function() setScale(settings().scale - 0.05); refresh() end); smaller:SetPoint('TOPLEFT', 10, -102)
 	local bigger = S.Button(op, 'A+', 34, 22, function() setScale(settings().scale + 0.05); refresh() end); bigger:SetPoint('LEFT', smaller, 'RIGHT', 4, 0)
 	ui.sizeText = S.Text(op, 12, C.text); ui.sizeText:SetPoint('LEFT', bigger, 'RIGHT', 10, 0)
+	local tipCb = CreateFrame('CheckButton', nil, op, 'UICheckButtonTemplate')
+	tipCb:SetSize(24, 24)
+	tipCb:SetPoint('TOPLEFT', 6, -186)
+	tipCb:SetHitRectInsets(0, -200, 0, 0)
+	tipCb.label = S.Text(op, 11, C.text); tipCb.label:SetPoint('LEFT', tipCb, 'RIGHT', 2, 0); tipCb.label:SetText('Lines on item tooltips')
+	local function tipsOn() return settings().tooltips ~= false end
+	tipCb:SetScript('OnClick', function(self)
+		local on = not tipsOn()
+		if ns.Options then ns.Options.Set('tooltips', on) elseif ns.SetTooltips then ns.SetTooltips(on) end
+		self:SetChecked(tipsOn())
+	end)
+	tipCb:HookScript('OnEnter', function(self)
+		GameTooltip:SetOwner(self, 'ANCHOR_RIGHT')
+		GameTooltip:AddLine('Lines on item tooltips')
+		GameTooltip:AddLine('Hovering a writ, a writ\'s item, a Waylaid Crate or something that fills one adds what it costs you and what it gives. Off: nothing is added to item tooltips. /writs tooltip does the same.', 1, 1, 1, true)
+		GameTooltip:Show()
+	end)
+	tipCb:HookScript('OnLeave', function() GameTooltip:Hide() end)
+	op:HookScript('OnShow', function() tipCb:SetChecked(tipsOn()) end)
+	ui.tipCb = tipCb
 	local all = S.Button(op, 'All settings', 92, 20, function() op:Hide(); if ns.Options then ns.Options.Open() end end)
 	all:SetPoint('TOPRIGHT', -8, -6)
 	all:HookScript('OnEnter', function(self)
@@ -784,6 +808,7 @@ local function build()
 	op:Hide()
 	ui.opts = op
 	if ui.status.SetMaxLines then ui.status:SetMaxLines(2) end
+
 
 	f:Hide()
 end
@@ -1652,9 +1677,47 @@ local function toggle(show)
 	if show == (ui.frame:IsShown() and true or false) then if show then dock(); refresh() end return end
 	if inFight() then return end
 	if show then
-		dock(); ui.frame:Show(); refresh()
+		dock(); ui.frame:Show()
+		if not plan then ui.doPlan() end
+		refresh()
 		if ns.Tour and not FAVOR_ONLY and mine().mode ~= 'favor' then ns.Tour.Auto() end
 	else ui.frame:Hide() end
+end
+
+local ahBtn
+local function ahState()
+	if not ahBtn then return end
+	local c = (ui and ui.frame:IsShown()) and C.gold or C.text
+	ahBtn.label:SetTextColor(c[1], c[2], c[3])
+end
+ns.AHState = ahState
+local function ahPlace()
+	local f = AuctionHouseFrame
+	if not (ahBtn and f) then return end
+	local pc = type(f.PortraitContainer) == 'table' and f.PortraitContainer or nil
+	local por = (pc and type(pc.portrait) == 'table' and pc.portrait) or (type(f.portrait) == 'table' and f.portrait) or nil
+	local gone = por and ((por.GetAlpha and (por:GetAlpha() or 1) < 0.05) or (por.IsShown and por:IsShown() == false))
+	ahBtn:ClearAllPoints()
+	ahBtn:SetPoint('TOPLEFT', f, 'TOPLEFT', gone and 8 or 62, -2)
+end
+local function ahMake()
+	local f = AuctionHouseFrame
+	if ahBtn or not f then return end
+	ahBtn = S.Button(f, FAVOR_ONLY and "Merchant's Favor" or 'Writs and Favors', 124, 18, function(_, button)
+		if button == 'RightButton' and ns.Browse then return ns.Browse() end
+		toggle()
+	end)
+	_G[PREFIX .. 'AHButton'] = ahBtn
+	ahBtn:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
+	if f.GetFrameLevel then ahBtn:SetFrameLevel((f:GetFrameLevel() or 1) + 10) end
+	ahBtn:HookScript('OnEnter', function(self)
+		GameTooltip:SetOwner(self, 'ANCHOR_BOTTOMRIGHT')
+		GameTooltip:AddLine(FAVOR_ONLY and "Merchant's Favor" or 'Writs and Favors')
+		GameTooltip:AddLine('Click: show or hide the panel.' .. (ns.Browse and ' Right-click: every writ and crate in one table.' or ''), 1, 1, 1, true)
+		GameTooltip:AddLine('Nothing is scanned until you click Scan on the panel.', 0.7, 0.7, 0.7, true)
+		GameTooltip:Show()
+	end)
+	ahBtn:HookScript('OnLeave', function() GameTooltip:Hide() end)
 end
 
 local regen = CreateFrame('Frame')
@@ -1688,8 +1751,10 @@ ev:SetScript('OnEvent', function(_, event, arg)
 		if FAVOR_ONLY then mine().mode = 'favor' else mine().mode = settings().goal == 0 and 'favor' or 'writs' end
 	elseif event == 'AUCTION_HOUSE_SHOW' then
 		if ns.Blocked and ns.Blocked(true) then return end
-		toggle(true)
-		if not plan then ui.doPlan() end
+		ahMake(); ahPlace()
+		if C_Timer and C_Timer.After then C_Timer.After(0, ahPlace) end
+		if settings().ahOpen then toggle(true) end
+		ahState()
 	elseif event == 'MAIL_SHOW' then atMail = true
 	elseif event == 'MAIL_CLOSED' then atMail = false
 	elseif event == 'MAIL_INBOX_UPDATE' and db then

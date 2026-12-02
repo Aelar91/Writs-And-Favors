@@ -15,7 +15,9 @@ A World of Warcraft: Forever addon. **Writs and Favors** works out your Craftsma
 - **Quick scans.** It searches only for the writs and their items. Scanning again within 15 minutes refreshes only what has gone stale.
 - **One click a purchase.** The buy list goes line by line. If a price has gone up more than 25% since the scan, it asks before buying.
 - **Counts what you have.** Writs and items in your bags, mailbox and bank come off the list first. It reminds you before buying if you haven't opened your mailbox or bank.
-- **Guide me.** The route step by step with no other addon: a waypoint for each place, a button that targets who takes the writ, stars them and uses it, and the hand-in done for you.
+- **Guide me.** The route step by step with no other addon: a waypoint for each place, the writ and the coin pouch as icons to click, a Next step button, and the hand-in done for you. At a mailbox it takes out what the step needs.
+- **A Writs macro.** One button that does what is next: open a coin pouch, use the writ, fill a crate. `/writs macro` puts it on your cursor for an action bar.
+- **What I have.** Already holding writs? Pick What I have and it routes those, with nothing to buy.
 - **The hand-in route.** The quickest order by flight, boat, zeppelin or tram, Hearthstone and class teleports. It uses only the flight points you have (open a flight master's map once on each continent), counts your free bag slots and stops at mailboxes where they are least out of the way.
 
 ## Merchant's Favor
@@ -32,7 +34,7 @@ A World of Warcraft: Forever addon. **Writs and Favors** works out your Craftsma
 - **Browse all.** Every writ and every crate in one table. Click a column to sort; the best value is marked.
 - **Buy from the table.** Click a row, then Buy: a writ with its items, or a crate with its cheapest fill. The same button buys another, so the cheapest crate can be bought again and again.
 - **Minimap button.** Left-click for the panel, right-click for the table.
-- **Options.** A page in the game's options (Esc, Options, AddOns): turn off the item tooltips, the minimap button or the mailbox and bank reminder, and set the panel's size.
+- **Options.** A page in the game's options (Esc, Options, AddOns): have the panel open with the Auction House, turn the lines on item tooltips off (also a tick box under the panel's cog), the minimap button or the mailbox and bank reminder, and set the panel's size.
 - **Any game language.** Auction House searches use your game's own item names. The panel's text is English.
 
 ## Better with (all optional)
@@ -42,7 +44,7 @@ A World of Warcraft: Forever addon. **Writs and Favors** works out your Craftsma
 
 ## Getting started
 
-1. Open the Auction House. The panel opens beside it (`/writs` opens it anywhere).
+1. Open the Auction House and click **Writs and Favors** at its top left. The panel opens beside it (`/writs` opens it anywhere).
 2. Pick the standing to reach and by when, then click **Scan**.
 3. Click the buy button once for each line of the buy list.
 4. Click **Guide me** to be taken round the hand-ins, or **Send to RestedXP** for the same route as a RestedXP guide.
@@ -57,13 +59,15 @@ For Merchant's Favor, type the Favor you want in the **Favor** box. Pick **No re
 | `/wf` | Opens or closes the panel |
 | `/favor` | Opens the panel on Merchant's Favor |
 | `/writs browse` | Opens the table of every writ and crate |
+| `/writs guide` | Stops Guide me |
+| `/writs macro` | Puts the Writs macro on your cursor, for an action bar |
 | `/writs tour` | Shows the short tour of the panel again |
 | `/writs options` | Opens the addon's page in the game's options (Esc, Options, AddOns) |
 | `/writs held` | Shows what it counts as held |
 | `/writs scale 1.2` | Sets the panel's size |
 | `/writs reset` | Puts the panel back beside the Auction House |
 | `/writs minimap` | Shows or hides the minimap button |
-| `/writs tooltip` | Turns the item tooltips on or off |
+| `/writs tooltip` | Turns the addon's lines on item tooltips off or on (`/writs tooltip on`, `/writs tooltip off`) |
 | `/writs places` | Lists the hand-ins the addon has learnt in game |
 | `/writs debug` | Prints details to send with a problem report |
 

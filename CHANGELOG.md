@@ -1,5 +1,17 @@
 # Writs and Favors
 
+## 0.23.0
+
+- The lines the addon adds to item tooltips have a switch that is easy to find: a tick box under the panel's cog (Lines on item tooltips), the first tick box in the options, and `/writs tooltip` (or `/writs tooltip on`, `/writs tooltip off`). They are all the same switch. Off: nothing is added, and item tooltips are as the game has them.
+- Turning it off or on takes effect at once, with no reload: a tooltip left on screen by a clicked link is drawn again, with or without the lines.
+- Hand-ins and mailboxes brought up to date with today's map data: 14 of the people who take writs stand a few yards from where the addon had them (Murache in Ashenvale the furthest, about 40 yards), and the mailbox by the flight master is a nearer one in Orgrimmar, Undercity and Stormwind.
+
+## 0.22.0
+
+- The panel no longer opens by itself with the Auction House: click **Writs and Favors** at the top left of the Auction House (right-click: every writ and crate in one table). To have it open with the Auction House as before, tick Open the panel with the Auction House in the options.
+- Closing the panel stops a scan that is under way.
+- After a disconnect, a relog or a /reload, opening the panel anywhere brings the plan back from your last scan, with what you bought counted.
+
 ## 0.21.0
 
 ### Lower levels

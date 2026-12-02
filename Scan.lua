@@ -239,6 +239,9 @@ if C_AuctionHouse then
 end
 
 function Scan.Busy() return busy end
+function Scan.Stop(msg)
+	if busy then finish(('%s (%d of %d done)'):format(msg or 'Stopped', done, total), true) end
+end
 function Scan.Avg() return answers > 0 and spent / answers or nil, answers end
 function Scan.Count() return done end
 function Scan.IsOpen() return ahOpen or (AuctionHouseFrame and AuctionHouseFrame:IsShown()) or false end

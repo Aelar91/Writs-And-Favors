@@ -1,4 +1,4 @@
-Writs and Favors 0.21.0
+Writs and Favors 0.23.0
 =======================
 
 Craftsman's Writs and Merchant's Favor, planned in game. It scans the Auction House, picks the writs that reach your
@@ -73,7 +73,7 @@ Commands
 /writs held     what it counts as held          /writs held forget   forget the mail and bank it remembers
 /writs scale 1.2   the panel's size (or A- / A+)   /writs reset   back beside the Auction House
 /writs browse   the table of every writ and crate   /writs minimap   the minimap button on or off
-/writs tooltip  the item tooltips on or off          /writs places    the hand-ins it has learnt (see below)
+/writs tooltip  its tooltip lines off or on           /writs places    the hand-ins it has learnt (see below)
 /writs options  the addon's page in the game's options (Esc, Options, AddOns)
 /writs tour     the short tour of the panel again
 

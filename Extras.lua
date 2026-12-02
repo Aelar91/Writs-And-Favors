@@ -189,6 +189,20 @@ local function onTip(tip, id)
 	end
 	tip:Show()
 end
+function ns.SetTooltips(on)
+	local s = ns.db and ns.db.settings
+	if not s then return end
+	s.tooltips = on and true or false
+	for _, tip in ipairs({ GameTooltip, ItemRefTooltip }) do
+		if tip and tip.IsShown and tip.GetItem and tip:IsShown() then
+			local ok, _, link = pcall(tip.GetItem, tip)
+			if ok and link then
+				if tip == ItemRefTooltip and tip.SetHyperlink then pcall(tip.SetHyperlink, tip, link)
+				elseif not on then pcall(tip.Hide, tip) end
+			end
+		end
+	end
+end
 local function hookTips()
 	if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item then
 		TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tip, data)
@@ -622,9 +636,11 @@ function ns.Slash(arg)
 		say(s.minimapHide and 'the minimap button is hidden (/writs minimap brings it back)' or 'the minimap button is shown')
 		return true
 	end
-	if arg:match('^%s*tooltip') then
-		s.tooltips = (s.tooltips == false) and true or false
-		say(s.tooltips and 'item tooltips are on' or 'item tooltips are off (/writs tooltip turns them on)')
+	if arg:match('^%s*tooltip') or arg:match('^%s*tips?%f[%A]') then
+		local on = s.tooltips == false
+		if arg:match('%f[%a]off%f[%A]') then on = false elseif arg:match('%f[%a]on%f[%A]') then on = true end
+		if ns.Options then ns.Options.Set('tooltips', on) else ns.SetTooltips(on) end
+		say(on and 'its lines are added to item tooltips (/writs tooltip takes them off)' or 'nothing is added to item tooltips (/writs tooltip brings the lines back)')
 		return true
 	end
 	return false
