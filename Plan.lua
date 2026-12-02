@@ -872,7 +872,7 @@ function Plan.Favor(o)
 				for _, opt in ipairs(c[5]) do
 					local fill = nextUnits(opt[1], opt[2])
 					if fill then
-						local per = (box.cost + fill.cost - (W.money[tier] or 0)) / favor
+						local per = (box.cost + fill.cost - (W.money[kind][tier] or 0)) / favor
 						if not best or per < best.per then best = { c = c, opt = opt, box = box, fill = fill, favor = favor, per = per } end
 					end
 				end
@@ -882,7 +882,7 @@ function Plan.Favor(o)
 		local c, opt = best.c, best.opt
 		take(c[1], 1, best.box)
 		take(opt[1], opt[2], best.fill)
-		local back = W.money[c[2]] or 0
+		local back = W.money[c[3]][c[2]] or 0
 		local p = plan[c[1]]
 		if not p then
 			p = { id = c[1], tier = c[2], kind = c[3], type = c[4], favor = best.favor, count = 0, cost = 0, crateCost = 0, back = 0, bundles = {}, byItem = {} }

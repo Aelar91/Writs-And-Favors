@@ -1,5 +1,10 @@
 # Writs and Favors
 
+## 0.23.1
+
+- Merchant's Favor: the money back from a Sealed crate hand-in was wrong. It is 50c for each Favor the crate gives, so a crafted crate pays twice what a gathered crate of the same tier pays: gathered 2s 50c, 5s, 7s 50c and 10s, crafted 5s, 10s, 15s and 20s (Apprentice to Artisan). The addon had 5s, 7s 50c, 10s and 12s 50c for both, so it promised too much back for gathered crates and too little for crafted ones. The plan, its "Back from hand-ins", the tooltips, the table and the hand-in tracker all use the right amounts now, and the plan may pick different crates.
+- Merchant's Favor: the plan shows how it reaches the Favor you typed, for example "= 400 Favor: 340 from crates + 10 you hold + 50 from the Shipping Label". The box is the Favor you want to have, not the Favor to gain, so what you hold and the Shipping Label come off the crates. `/writs debug` shows the same sum.
+
 ## 0.23.0
 
 - The lines the addon adds to item tooltips have a switch that is easy to find: a tick box under the panel's cog (Lines on item tooltips), the first tick box in the options, and `/writs tooltip` (or `/writs tooltip on`, `/writs tooltip off`). They are all the same switch. Off: nothing is added, and item tooltips are as the game has them.

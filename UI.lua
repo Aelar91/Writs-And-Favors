@@ -1403,6 +1403,7 @@ local function favorNow(noBuy)
 	local st = State.Read(db)
 	local lad, heldOK = Plan.ForLevel(UnitLevel and UnitLevel('player') or 0, ladderOf(p), st.items)
 	local fp = Plan.Favor({ need = need, ladder = lad, held = heldOK })
+	ns.Log(('favor: want %d = %d held + %d Shipping Label + %d from crates (planned +%d, %d of it from Sealed crates held)'):format(want, favorHeldNow, bonus, need, fp.got, fp.sealed or 0))
 	if #fp.crates == 0 and fp.sealed == 0 then
 		return noPlan('No Waylaid Crates priced yet: open the Auction House and click Scan crates (live prices for every crate and bundle).', 'No crate prices yet')
 	end
@@ -1430,8 +1431,15 @@ local function favorNow(noBuy)
 	local crates = 0
 	for _, c in ipairs(fp.crates) do crates = crates + c.count end
 	local age = db.favorAt and math.floor(((GetServerTime and GetServerTime() or time()) - db.favorAt) / 60)
-	ui.summary:SetText(('%s%d crate%s for +%s Merchant\'s Favor|r\nCost to buy: %s%s|r\nBack from hand-ins: %s%s|r\n%s%s|r%s')
-		:format(WHITE, crates, crates == 1 and '' or 's', commas(fp.got), GOLD, Plan.Money(spend), GREEN, Plan.Money(fp.back),
+	local sum = ''
+	if favorHeldNow > 0 or bonus > 0 then
+		local parts = { commas(fp.got) .. ' from crates' }
+		if favorHeldNow > 0 then parts[#parts + 1] = commas(favorHeldNow) .. ' you hold' end
+		if bonus > 0 then parts[#parts + 1] = bonus .. ' from the Shipping Label' end
+		sum = ('\n%s= %s Favor: %s|r'):format(MUTED, commas(fp.got + favorHeldNow + bonus), table.concat(parts, ' + '))
+	end
+	ui.summary:SetText(('%s%d crate%s for +%s Merchant\'s Favor|r%s\nCost to buy: %s%s|r\nBack from hand-ins: %s%s|r\n%s%s|r%s')
+		:format(WHITE, crates, crates == 1 and '' or 's', commas(fp.got), sum, GOLD, Plan.Money(spend), GREEN, Plan.Money(fp.back),
 			MUTED, age and ('Prices: ' .. age .. ' min old') or 'Prices: no crate scan yet (Scan crates)',
 			fp.short and ('\n' .. RED .. ('Only %s Favor of crates up now (of %s).'):format(commas(fp.got), commas(need)) .. '|r') or '') .. (bonus > 0 and ('\n' .. GOLD .. ('+%d from the Shipping Label: the first crate you fill gives it, hand it in too.|r'):format(bonus)) or '') .. (function()
 				local fh = Plan.FillHeld(lad, heldOK)
@@ -2070,11 +2078,12 @@ handWatch:SetScript('OnEvent', function(_, _, quest, _, money)
 	local t = trackFor()
 	local info = questInfo[quest]
 	local expectFavor = D.waylaid.favor[info.kind][info.tier] or 0
-	t.handed, t.back, t.expect = t.handed + 1, t.back + (money or 0), t.expect + (D.waylaid.money[tier] or 0)
+	local expectMoney = D.waylaid.money[info.kind][info.tier] or 0
+	t.handed, t.back, t.expect = t.handed + 1, t.back + (money or 0), t.expect + expectMoney
 	t.favorExpect = (t.favorExpect or 0) + expectFavor
 	local before = State.Favor(db)
 	db.handins = db.handins or {}
-	local rec = { at = GetServerTime and GetServerTime() or time(), quest = quest, kind = info.kind, tier = info.tier, money = money or 0, expectMoney = D.waylaid.money[tier] or 0, expectFavor = expectFavor }
+	local rec = { at = GetServerTime and GetServerTime() or time(), quest = quest, kind = info.kind, tier = info.tier, money = money or 0, expectMoney = expectMoney, expectFavor = expectFavor }
 	table.insert(db.handins, rec)
 	while #db.handins > 300 do table.remove(db.handins, 1) end
 	ns.Log(('hand-in %s %s: %s (expected %s)'):format(info.tier, info.kind, Plan.Money(money or 0), Plan.Money(rec.expectMoney)))

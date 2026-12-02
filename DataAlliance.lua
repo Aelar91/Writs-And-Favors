@@ -396,7 +396,8 @@ D.terms = {
 -- Waylaid Crates: { id, tier, kind, type, { { item, n }, ... bundles (broken ones left out) } }; favor and money by tier
 D.waylaid = {
   favor = { gathered = { apprentice = 5, journeyman = 10, expert = 15, artisan = 20 }, crafted = { apprentice = 10, journeyman = 20, expert = 30, artisan = 40 } },
-  money = { apprentice = 500, journeyman = 750, expert = 1000, artisan = 1250 },
+  -- copper back per hand-in: 50c a Favor, so crafted pays double. Measured in game for gathered apprentice/journeyman/expert and crafted journeyman/expert/artisan; the other two follow the same rule.
+  money = { gathered = { apprentice = 250, journeyman = 500, expert = 750, artisan = 1000 }, crafted = { apprentice = 500, journeyman = 1000, expert = 1500, artisan = 2000 } },
   handIn = { npc = "Marcy Baker", id = 256390, zone = "Redridge Mountains", map = 1433, x = 9.7, y = 70.9 },
   sealed = { gathered = { apprentice = 248765, journeyman = 248766, expert = 248767, artisan = 248768 }, crafted = { apprentice = 248770, journeyman = 248771, expert = 248772, artisan = 248773 } },
   quests = { gathered = { apprentice = 91899, journeyman = 91900, expert = 91901, artisan = 91902 }, crafted = { apprentice = 91904, journeyman = 91905, expert = 91906, artisan = 91907 } },

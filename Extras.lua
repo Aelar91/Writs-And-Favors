@@ -155,7 +155,7 @@ function ns.TipLines(id)
 			local cost = o.have >= o.n and (GREEN .. 'held|r') or o.cost and ((i == 1 and GREEN or '') .. M(o.cost) .. (i == 1 and '|r' or '')) or (MUTED .. 'no price|r')
 			add(i == 1 and 'Fill with' or 'or', what .. ': ' .. cost)
 		end
-		local favor, money = W.favor[kind][tier] or 0, W.money[tier] or 0
+		local favor, money = W.favor[kind][tier] or 0, W.money[kind][tier] or 0
 		add('Gives', favor .. ' Favor and ' .. M(money))
 		local best = opts[1] and opts[1].cost
 		if crateCost and best and favor > 0 then
@@ -173,7 +173,7 @@ function ns.TipLines(id)
 		if not wantedBy[id] and p[id] and p[id].each then add('Auction House', priceText(p[id], p[id].each) .. ' each') end
 	end
 	local sc = sealedBy[id]
-	if sc then add('Hand in', W.handIn.npc .. ', ' .. W.handIn.zone .. ': ' .. (W.favor[sc.kind][sc.tier] or 0) .. ' Favor and ' .. M(W.money[sc.tier] or 0)) end
+	if sc then add('Hand in', W.handIn.npc .. ', ' .. W.handIn.zone .. ': ' .. (W.favor[sc.kind][sc.tier] or 0) .. ' Favor and ' .. M(W.money[sc.kind][sc.tier] or 0)) end
 	return out
 end
 
@@ -254,7 +254,7 @@ function ns.BrowseRows(mode)
 				buy = { { id = id, name = W.names[id] or title, need = 1, each = crateCost },
 					{ id = o.item, name = W.names[o.item] or ('Item ' .. o.item), need = o.n, each = floor(fill / o.n + 0.5) } }
 			end
-			local favor, money = W.favor[kind][tier] or 0, W.money[tier] or 0
+			local favor, money = W.favor[kind][tier] or 0, W.money[kind][tier] or 0
 			local total = crateCost and fill and (crateCost + fill) or nil
 			local per = total and favor > 0 and (total - money) / favor or nil
 			out[#out + 1] = {
