@@ -822,11 +822,11 @@ end
 function Plan.Favor(o)
 	local W = D.waylaid
 	local held = o.held or {}
-	local sealed, sealedCount = 0, {}
+	local sealed, sealedCount, sealedBack = 0, {}, 0
 	for kind, tiers in pairs(W.sealed) do
 		for tier, id in pairs(tiers) do
 			local n = held[id] or 0
-			if n > 0 then sealed = sealed + n * W.favor[kind][tier]; sealedCount[id] = n end
+			if n > 0 then sealed = sealed + n * W.favor[kind][tier]; sealedCount[id] = n; sealedBack = sealedBack + n * W.money[kind][tier] end
 		end
 	end
 	-- What you hold is used before buying more of the same, but it is not free: it is worth what it would sell for
@@ -864,7 +864,8 @@ function Plan.Favor(o)
 		b.units, b.cost, b.worth, b.top, b.free = b.units + n, b.cost + c.cost, b.worth + c.worth, max(b.top, c.top), b.free + c.free
 		bought[id] = b
 	end
-	local got, cost, worthAll, backAll = sealed, 0, 0, 0
+	-- back counts the Sealed crates you hold too: they pay when handed in, like the ones you buy (cost is only what you buy)
+	local got, cost, worthAll, backAll = sealed, 0, 0, sealedBack
 	while got < o.need do
 		local best
 		for _, c in ipairs(W.crates) do

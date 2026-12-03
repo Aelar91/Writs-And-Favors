@@ -1409,6 +1409,10 @@ local function favorNow(noBuy)
 		return noPlan('No Waylaid Crates priced yet: open the Auction House and click Scan crates (live prices for every crate and bundle).', 'No crate prices yet')
 	end
 	plan = { favor = fp, need = need }
+	-- Fill fills only what this plan chose: your other crates (and the costly items for them) stay as they are
+	local budget = {}
+	for _, c in ipairs(fp.crates) do for _, bd in ipairs(c.bundles) do budget[c.id .. ':' .. bd.item] = bd.count end end
+	ui.fillBudget, ui.fillPending = budget, nil
 	local per = {}
 	for _, c in ipairs(fp.crates) do per[c.id] = c end
 	local shopping, spend, slots = {}, 0, 0
@@ -1499,6 +1503,7 @@ local function favorNow(noBuy)
 	if t.spent == 0 and t.handed == 0 then
 		t.crates, t.expectBack = 0, 0
 		for _, c in ipairs(fp.crates) do t.crates = t.crates + c.count end
+		for _, n in pairs(fp.sealedCount or {}) do t.crates = t.crates + n end
 		t.expectBack = fp.back
 	end
 	refresh(('Planned: %d crates for %s Favor, %d purchases'):format(crates, commas(fp.got), #shopping))
@@ -1792,20 +1797,27 @@ ev:SetScript('OnEvent', function(_, event, arg)
 end)
 
 local GetItemCount_ = (C_Item and C_Item.GetItemCount) or GetItemCount
+-- With a Favor plan up, Fill keeps to the crates and bundles it chose (ui.fillBudget); with none, it fills what it can.
+local function fillBudget()
+	if ui and ui.fillBudget and plan and plan.favor and (FAVOR_ONLY or mine().mode == 'favor') then return ui.fillBudget end
+end
 local function nextFill()
 	local W = D.waylaid
+	local budget = fillBudget()
 	local left, pick = 0, nil
 	for _, c in ipairs(W.crates) do
 		local n = GetItemCount_(c[1]) or 0
 		if n > 0 then
-			local opt
-			for _, o in ipairs(c[5]) do if (GetItemCount_(o[1]) or 0) >= o[2] then opt = o; break end end
-			if opt then
-				local can = 0
-				for _, o in ipairs(c[5]) do can = can + math.floor((GetItemCount_(o[1]) or 0) / o[2]) end
-				left = left + math.min(n, can)
-				if not pick then pick = { crate = c[1], item = opt[1], n = opt[2] } end
+			local can = 0
+			for _, o in ipairs(c[5]) do
+				local k = math.floor((GetItemCount_(o[1]) or 0) / o[2])
+				if budget then k = math.min(k, budget[c[1] .. ':' .. o[1]] or 0) end
+				if k > 0 then
+					can = can + k
+					if not pick then pick = { crate = c[1], item = o[1], n = o[2] } end
+				end
 			end
+			left = left + math.min(n, can)
 		end
 	end
 	return pick, left
@@ -1829,6 +1841,8 @@ function ui_fillButton(parent, w)
 		if (UnitCastingInfo and UnitCastingInfo('player')) or (UnitChannelInfo and UnitChannelInfo('player')) then pick = nil end
 		self:SetAttribute('macrotext', pick and ('/use item:' .. pick.crate .. '\n/use item:' .. pick.item .. '\n/click StaticPopup1Button1') or '')
 		if pick then ns.Log(('fill: crate %d with %d x %d'):format(pick.crate, pick.n, pick.item)) end
+		-- counted off the plan's budget once the crate has gone from the bags (see bagWatch)
+		ui.fillPending = pick and fillBudget() and { key = pick.crate .. ':' .. pick.item, crate = pick.crate, had = GetItemCount_(pick.crate) or 0 } or nil
 	end)
 	b:SetScript('PostClick', function() C_Timer.After(0.5, function() if ui then ui.fill.update() end end) end)
 	b:SetScript('OnEnter', function(self)
@@ -1836,6 +1850,7 @@ function ui_fillButton(parent, w)
 		GameTooltip:AddLine('Fill your Waylaid Crates')
 		GameTooltip:AddLine('Click again and again: each click fills the next crate in your bags with a bundle you have.', 1, 1, 1, true)
 		if self.pick then GameTooltip:AddLine('Next: ' .. (D.waylaid.names[self.pick.crate] or '') .. ' with ' .. self.pick.n .. ' ' .. (D.waylaid.names[self.pick.item] or ''), 0.6, 0.6, 0.6, true) end
+		if fillBudget() then GameTooltip:AddLine('Fills only the crates this plan chose. Your other crates, and the items for them, are left alone.', 1, 0.82, 0.25, true) end
 		if ui and ui.receiptFill and Guide and Guide.FillLines and not FAVOR_ONLY and mine().mode ~= 'favor' then
 			local lines, nFill = Guide.FillLines(ui.receiptFill)
 			GameTooltip:AddLine(' ')
@@ -1903,6 +1918,12 @@ local bagWatch = CreateFrame('Frame')
 bagWatch:RegisterEvent('BAG_UPDATE_DELAYED')
 local bagToken = 0
 bagWatch:SetScript('OnEvent', function()
+	local fp = ui and ui.fillPending
+	if fp and (GetItemCount_(fp.crate) or 0) < fp.had then
+		local budget = ui.fillBudget
+		if budget and budget[fp.key] then budget[fp.key] = math.max(0, budget[fp.key] - 1) end
+		ui.fillPending = nil
+	end
 	if not (ui and ui.fill and ui.frame:IsShown()) then return end
 	ui.fill.update()
 	ui.stamp.update()
@@ -2160,6 +2181,7 @@ ns.UI = {
 	refresh = function() if ui then refresh() end end,
 	prices = prices,
 	shown = function() return ui and ui.frame:IsShown() or false end,
+	plan = function() return plan end, -- read only: for the tests in tests/
 }
 
 local function slash(arg)

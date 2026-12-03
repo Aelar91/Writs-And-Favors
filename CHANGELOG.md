@@ -1,5 +1,11 @@
 # Writs and Favors
 
+## 0.23.3
+
+- Merchant's Favor: Fill (and the Writs macro) now fills only the crates the plan chose. Before, it filled any crate it could, so empty crates of yours that the plan had left out on purpose got filled too, with your own costly items (Large Radiant Shards and the like), giving Favor you had not asked for.
+- Merchant's Favor: Sealed crates you already hold now count in "Back from hand-ins" and in the hand-in tracker. They always counted toward the Favor, but the money they pay back was missing.
+- New end-to-end tests (not in the download). They play both factions at levels 5 to 60 from every flight point: scan, plan, buy every line, take the mail, follow the guide or fill and hand in the crates, then check the result against the plan.
+
 ## 0.23.2
 
 - Merchant's Favor: crates and items you already have are no longer counted as free. They are used before buying more of the same, but at what they would sell for on the Auction House, so the plan no longer fills one of your crates with 4g of Large Radiant Shards because the shards were in your bags. Before, those crates were part of the plan's Favor but not on the buy list, so you could hand in everything you bought and still come up short.
