@@ -983,10 +983,10 @@ function refreshBody(msg, err)
 		ui.bar:SetValue(math.min(raw, goal[2]))
 	end
 	ui.goal.update(); ui.days.update(); ui.receipts.update(); ui.favorBox.update()
-	ui.days:SetShown(not favor)
+	ui.days:SetShown(not favor and not Plan.OneTime())
 	ui.planRow:SetShown(not favor)
 	ui.colourPlanRow()
-	ui.scopeBtn:SetShown(not favor and (settings().days or 1) > 1 and not oneOff)
+	ui.scopeBtn:SetShown(not favor and (settings().days or 1) > 1 and not oneOff and not Plan.OneTime())
 	for _, x in ipairs(ui.timeBits) do x:SetShown(not favor) end
 	local now_ = GetServerTime and GetServerTime() or time()
 	local age = favor and (db.favorAt and (('live prices %d min old'):format(math.floor((now_ - db.favorAt) / 60))) or 'no crate scan yet')
@@ -1062,8 +1062,23 @@ local function planNow()
 	local label = State.Label()
 	local labelRep = label.done and 0 or label.rep
 	local need = goal[2] - raw - labelRep
+	local oneTime = Plan.OneTime()
+	local days = oneTime and 1 or settings().days
+	local chain = oneTime and State.Chain(db) or nil
+	local sd = chain and chain[2]
+	local sdRep, sdWrits = 0, 0
+	if sd and not sd.done and (sd.onQuest or chain[1].done) then
+		local since, did = db.rules and db.rules.since or 0, 0
+		for _, day in pairs(State.Ever(db)) do if day >= since then did = did + 1 end end
+		sdRep, sdWrits = sd.rep, math.max(0, sd.writs - did)
+		need = need - sdRep
+	end
 	if goal[2] - raw <= 0 then return noPlan(('You are already %s (%s). Pick a higher standing, or No reputation to plan Favor alone.'):format(goal[1], commas(raw)), 'Already at the goal') end
 	if tooLow() then return end
+	if need <= 0 and sdRep > 0 then
+		if sdWrits <= 0 then return noPlan(('Special Deliveries is enough for %s: hand it in to ' .. NPC_AT .. ' (+4,000).'):format(goal[1]), 'Special Deliveries is enough') end
+		need = 1
+	end
 	if need <= 0 then return noPlan(('The Shipping Label alone gets you to %s: %shand it in to ' .. NPC_AT .. ' (+2,000).'):format(goal[1], labelNeedsCrate(label) and 'fill any one Waylaid Crate to get it, then ' or ''), 'Shipping Label is enough') end
 	ui.labelFill = nil
 	local unread = useFlights()
@@ -1084,7 +1099,7 @@ local function planNow()
 	local myLevel = UnitLevel and UnitLevel('player') or 0
 	local toFriendly = math.max(0, State.GOALS[1][2] - raw - labelRep)
 	local levelOut
-	rows, levelOut = Plan.ForWrits({ rows = rows, level = myLevel, start = start, all = s.allZones, toFriendly = toFriendly, target = (s.receipts or 0) > 0 and toFriendly > 0 and toFriendly or need, days = s.days })
+	rows, levelOut = Plan.ForWrits({ rows = rows, level = myLevel, start = start, all = s.allZones, toFriendly = toFriendly, target = (s.receipts or 0) > 0 and toFriendly > 0 and toFriendly or need, days = days })
 	local function ladder(id)
 		local x = p[id]
 		if not x then return nil end
@@ -1096,12 +1111,22 @@ local function planNow()
 	label.needsCrate = labelNeedsCrate(label, (state.from or {}).mail) or nil
 	local labelFavor = label.done and 0 or (label.favor or 0)
 	do
-		local function goalFor(n, today)
-			if today and s.days > 1 then
+		local function goalOf(n, today)
+			if today and days > 1 then
 				local g = Plan.Goal({ rows = rows, need = n, days = 1, perSec = s.minute / 60, start = start })
 				if g.got >= n then return g end
 			end
-			return Plan.Goal({ rows = rows, need = n, days = s.days, perSec = s.minute / 60, start = start })
+			return Plan.Goal({ rows = rows, need = n, days = days, perSec = s.minute / 60, start = start })
+		end
+		local function goalFor(n, today)
+			local g = goalOf(n, today)
+			local more = n
+			for _ = 1, 6 do
+				if sdWrits <= 0 or #g.picks >= sdWrits or #g.picks >= g.usable then break end
+				more = more + (D.rep.journeyman or 175)
+				g = goalOf(more, today)
+			end
+			return g
 		end
 		local cap = s.receipts or 0
 		local rc, why, tries, base
@@ -1117,7 +1142,7 @@ local function planNow()
 				for _, o in ipairs(c[5]) do heldSum = heldSum + (state.items[o[1]] or 0) end
 			end
 			for _, t in pairs(D.waylaid.sealed) do for _, id in pairs(t) do heldSum = heldSum + (state.items[id] or 0) * 13 end end
-			local key = table.concat({ need, s.days, s.minute, cap, math.floor(favorHeld / R.favor), rcHeld, heldSum, toFriendly, db.scanAt or 0, db.favorAt or 0, db.favorFullAt or 0, start, held, doneToday, myLevel, favorWant, tostring(s.allZones), ns.Net and ns.Net.Key() or '' }, ':')
+			local key = table.concat({ need, days, s.minute, cap, math.floor(favorHeld / R.favor), rcHeld, heldSum, toFriendly, db.scanAt or 0, db.favorAt or 0, db.favorFullAt or 0, start, held, doneToday, myLevel, favorWant, tostring(s.allZones), ns.Net and ns.Net.Key() or '' }, ':')
 			local kept = ui.rcKept and ui.rcKept.key == key and ui.rcKept.n or nil
 			rc, why, tries, base = Plan.Receipts({ need = need, ladder = ladder, favorHeld = favorHeld, held = heldOK, receiptsHeld = rcHeld, extra = favorWant, max = cap <= 0 and 0 or nil, writsFirst = toFriendly, goalFor = goalFor, trip = Plan.TripCost(start, s.minute / 60, D.dokimi), only = cap >= 100, fixed = kept })
 			if not kept then ns.Log(('receipts: %d Favor held; tried %s; %s'):format(favorHeld, table.concat((rc and rc.tries) or tries or {}, ', '), rc and ('chose ' .. rc.n) or ('none: ' .. tostring(why)))) end
@@ -1148,6 +1173,7 @@ local function planNow()
 	end
 	local day = plan.days[1]
 	if not day or (#day.writs == 0 and not plan.receipts) then
+		if plan.today == 0 and oneTime then return noPlan(('Nothing left to plan: all %d writs you could do are done, and each is once only now. Scan again later for writs not up today.'):format(plan.doneToday), 'Every writ done', rows) end
 		if plan.today == 0 then return noPlan(('Nothing to plan today: all %d writs you could do are handed in today. Scan again after the daily reset.'):format(plan.doneToday), 'Nothing to plan today', rows) end
 		return noPlan(('Nothing planned for today (%d writs could be). /writs debug says more.'):format(plan.usable), 'Nothing to plan today', rows)
 	end
@@ -1226,20 +1252,22 @@ local function planNow()
 	for _, e in ipairs(plan.shopping) do spend = spend + (e.cost or 0); lines = lines + 1 end
 	ui.buyHead = ('BUY LIST  %s%d to buy, %s|r'):format(WHITE, lines, Plan.Money(spend))
 	local short = plan.got < need
-	local span = whenText(s.days)
+	local span = whenText(days)
 	local rc = plan.receipts
 	local nCrates = rc and rc.n or 0
 	local what = {}
 	if nCrates > 0 then what[#what + 1] = nCrates .. (nCrates == 1 and ' crate' or ' crates') end
 	if #day.writs > 0 or nCrates == 0 then what[#what + 1] = #day.writs .. (#day.writs == 1 and ' writ' or ' writs') end
-	local head = table.concat({ nb((s.days > 1 and 'Today: ' or '') .. table.concat(what, ' + ')), nb('+' .. commas(day.rep) .. ' rep'), nb(Plan.Money(day.gold)), nb(math.floor(plan.route.total / 60 + 0.5) .. ' min') }, DOT)
+	local head = table.concat({ nb((days > 1 and 'Today: ' or '') .. table.concat(what, ' + ')), nb('+' .. commas(day.rep) .. ' rep'), nb(Plan.Money(day.gold)), nb(math.floor(plan.route.total / 60 + 0.5) .. ' min') }, DOT)
 	local favorTail = (rc and (s.favorWant or 0) > 0) and (', with %s Favor'):format(commas(s.favorWant)) or ''
 	local goalLine
 	if short and rc and (s.receipts or 0) >= 100 then
 		goalLine = RED .. ('Crates only: the crates up now give +%s of the %s to %s. Scan again later, or allow writs (the cog).|r'):format(commas(plan.got), commas(need), goal[1])
+	elseif short and oneTime then
+		goalLine = RED .. ('Short of %s: +%s of %s%s. Each writ is once only now, and these are all the writs up for you. Scan again later, or add crates (the cog).|r'):format(goal[1], commas(plan.got), commas(need), labelRep > 0 and ' after the Shipping Label' or '')
 	elseif short then
 		goalLine = RED .. ('Short of %s %s: +%s of %s%s. A writ is once a day: about %s days.|r'):format(goal[1], span, commas(plan.got), commas(need), labelRep > 0 and ' after the Shipping Label' or '', tostring(plan.daysNeeded or '?'))
-	elseif s.days > 1 then
+	elseif days > 1 then
 		goalLine = GREEN .. ('Reaches %s %s%s: %s in all.|r'):format(goal[1], span, favorTail, Plan.Money(plan.gold))
 	else
 		goalLine = GREEN .. ('Reaches %s today%s.|r'):format(goal[1], favorTail)
@@ -1249,6 +1277,15 @@ local function planNow()
 		todo[#todo + 1] = GOLD .. ('Fill 1 Waylaid Crate%s: it gives the Shipping Label (+2,000 rep, +50 Favor).|r'):format(labelPlan and ' (Fill)' or ' (none priced: Scan)')
 	end
 	for _, l in ipairs(warnLines(day.writs, myLevel)) do todo[#todo + 1] = l end
+	if chain and label.done then
+		local nx = chain.next
+		if nx and nx.key == 'hired' then
+			todo[#todo + 1] = GOLD .. ("You're Hired!: hand in 3 more stocked Waylaid Crates to %s for +3,000 rep, 25 Favor and a Sealed Journeyman Writ (not in this plan: Favor mode fills crates).|r"):format(NPC_AT)
+		elseif nx and nx.key == 'deliveries' then
+			todo[#todo + 1] = GOLD .. (sdRep > 0 and ('Special Deliveries: +4,000 rep in this plan%s; hand it in to %s.|r'):format(sdWrits > 0 and (' once ' .. sdWrits .. ' more writs are done') or '', NPC_AT)
+				or ('Special Deliveries: take it from %s (3 writs: +4,000 rep, 30 Favor, a Sealed Writ).|r'):format(NPC_AT))
+		end
+	end
 	if unread > 0 and myLevel > 0 and myLevel < 60 then
 		todo[#todo + 1] = MUTED .. 'Open a flight master\'s map on each continent so the route uses only the flights you have.|r'
 	end
@@ -1264,12 +1301,13 @@ local function planNow()
 		end
 		plan.payNow, plan.payBack = spend, back
 	end
-	if s.days > 1 then
+	if days > 1 then
 		local buys = 0
 		for _, pk in ipairs(plan.picks) do buys = buys + pk.days end
 		more[#more + 1] = { 'Writ hand-ins in all', tostring(buys) }
 	end
-	if doneToday > 0 then more[#more + 1] = { 'Handed in today already', tostring(doneToday) } end
+	if doneToday > 0 then more[#more + 1] = { oneTime and 'Writs done already (once each)' or 'Handed in today already', tostring(doneToday) } end
+	if sdRep > 0 then more[#more + 1] = { 'Special Deliveries', '+4,000 (counted)' } end
 	if plan.receiptWhy and (s.receipts or 0) > 0 then todo[#todo + 1] = GOLD .. 'No receipt crates in this plan: ' .. plan.receiptWhy .. '.|r' end
 	if (ui.tooHigh or 0) > 0 then more[#more + 1] = ('%d of your crates need level %d: left out.'):format(ui.tooHigh, ui.tooHighAt or 0) end
 	ui.receiptFill, ui.receiptN, ui.takeOut = nil, nil, nil
@@ -1583,6 +1621,9 @@ local function writsStage2(round, counts)
 			writsStage2(round + 1, counts)
 		end, { full = ids })
 end
+ns.Replan = function()
+	if ui and ui.doPlan and plan and not Scan.Busy() and mine().mode ~= 'favor' then ui.doPlan() elseif ui then refresh() end
+end
 local replanToken = 0
 local function replanSoon()
 	replanToken = replanToken + 1
@@ -1634,6 +1675,11 @@ local function debugDump()
 	local s = settings()
 	local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 	say(('v%s, %s %s %d, goal %s %d in %d day(s), minute %s, bags %d, least up %d, scale %.2f'):format(meta and meta(ADDON, 'Version') or '?', name, standing, raw, goal[1], goal[2], s.days, Plan.Money(s.minute), bagCap(), s.stock, s.scale or 1))
+	do
+		local r, why = State.Rules(db)
+		local ch = State.Chain(db)
+		say(("writ rules %s (%s), since writ day %s; You're Hired! %s %s, Special Deliveries %s %s"):format(r, why, (db.rules and db.rules.since) or '-', ch[1].id or 'quest id not seen', ch[1].done and "done" or "not done", ch[2].id or 'quest id not seen', ch[2].done and "done" or "not done"))
+	end
 	local _, class = UnitClass('player')
 	local start, hearth = State.Start(), State.Hearth()
 	say(('start %s, hearth %s (bind "%s"), class %s'):format(D.nodes[start] and D.nodes[start][1] or tostring(start), hearth and D.nodes[hearth][1] or 'none', tostring(GetBindLocation and GetBindLocation()), tostring(class)))
@@ -1770,6 +1816,7 @@ ev:SetScript('OnEvent', function(_, event, arg)
 		db.prices = db.prices or {}
 		db.settings = db.settings or {}
 		for k, v in pairs(DEFAULTS) do if db.settings[k] == nil then db.settings[k] = v end end
+		State.Rules(db)
 		if db.settings.speed == nil or db.settings.speed == 50 and db.settings.minute ~= 1000 then db.settings.speed = math.floor(speedOf(db.settings.minute or 1000) + 0.5) end
 		db.settings.minute = minuteOf(db.settings.speed)
 		if not ({ [0] = true, [3] = true, [5] = true, [10] = true })[db.settings.stock] then db.settings.stock = 5 end
@@ -2189,6 +2236,17 @@ local function slash(arg)
 	if ns.Blocked and ns.Blocked() then return end
 	if ns.Slash and ns.Slash(arg) then return end
 	if arg:match('^%s*debug') then return debugDump() end
+	local r = arg:match('^%s*rules%s*(%a*)')
+	if r then
+		db.rules = db.rules or {}
+		if r == 'daily' or r == 'onetime' then db.rules.force = r
+		elseif r == 'auto' then db.rules.force = nil end
+		if db.rules.force == 'onetime' or db.rules.seen == 'onetime' then db.rules.since = db.rules.since or State.WritDay() end
+		local now, why = State.Rules(db)
+		DEFAULT_CHAT_FRAME:AddMessage(('|cff33ccffWrits:|r Writ rules: %s (%s). /writs rules daily, onetime or auto.'):format(now == 'onetime' and 'one-time, 175 / 225 / 300 rep' or 'daily, 75 / 125 / 200 rep', why))
+		if ui and ui.doPlan and plan then ui.doPlan() elseif ui then refresh() end
+		return
+	end
 	if arg:match('^%s*plan') then if ui and ui.doPlan then ui.doPlan() end; return end
 	if arg:match('^%s*reset') then settings().pos = nil; if ui then dock() end; return end
 	if arg:match('^%s*held') then

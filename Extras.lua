@@ -132,7 +132,11 @@ function ns.TipLines(id)
 			add('A reputation', per > 0 and (GOLD .. M(per) .. '|r') or (GREEN .. 'pays for itself|r'))
 		end
 		if place and D.places[place] then add('Hand in', D.places[place][1] .. ', ' .. D.places[place][2]) end
-		if st.done[quest] then add('Today', MUTED .. 'handed in|r') end
+		if st.done[quest] then
+			if Plan.OneTime() then add('Done', GOLD .. 'already done by this character (once only)|r') else add('Today', MUTED .. 'handed in|r') end
+		end
+		local lv, my = Plan.WritLevel(tier), UnitLevel and UnitLevel('player') or 0
+		if my > 0 and lv > my then add('Level', ('|cffff6060needs level %d|r'):format(lv)) end
 		add(MUTED .. ageLine(s.db.scanAt) .. '|r')
 	end
 	if wantedBy[id] then
@@ -284,7 +288,7 @@ function ns.BrowseRows(mode)
 			out[#out + 1] = {
 				id = r.writ, icon = r.item, held = r.ready, dim = r.done, title = title, buy = buy, cost = cost,
 				v = { name = r.name, tier = TIER[r.tier] or 0, needs = r.itemName, first = first, second = r.itemCost, total = total, gives = r.rep, per = per, where = r.zone or (seen and seen.zone) or '' },
-				t = { name = r.name:gsub("^Craftsman's Writ: ", '') .. (r.done and (MUTED .. '  done today|r') or ''), tier = cap(r.tier), needs = r.n .. ' x ' .. r.itemName,
+				t = { name = r.name:gsub("^Craftsman's Writ: ", '') .. (r.done and (MUTED .. (Plan.OneTime() and '  done' or '  done today') .. '|r') or ''), tier = cap(r.tier), needs = r.n .. ' x ' .. r.itemName,
 					first = r.ready and (GREEN .. 'held|r') or first and M(first) or '-', second = r.itemCost and M(r.itemCost) or '-',
 					total = total and M(total) or '-', gives = tostring(r.rep), per = per and M(max(0, per)) or '-', where = r.zone or (seen and (seen.zone .. MUTED .. ' (seen)|r')) or MUTED .. 'not known yet|r' },
 			}

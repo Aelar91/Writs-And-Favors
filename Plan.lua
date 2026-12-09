@@ -7,6 +7,27 @@ local INF = math.huge
 local floor, ceil, max, min = math.floor, math.ceil, math.max, math.min
 local band, bor, lshift, bnot = bit.band, bit.bor, bit.lshift, bit.bnot
 
+Plan.RULES = {
+	daily = { rep = { journeyman = 75, expert = 125, artisan = 200 }, pouch = { journeyman = 1200, expert = 3600, artisan = 7476 },
+		level = { journeyman = 10, expert = 10, artisan = 10 } },
+	onetime = { rep = { journeyman = 175, expert = 225, artisan = 300 }, pouch = { journeyman = 2400, expert = 9000, artisan = 22428 },
+		level = { journeyman = 10, expert = 20, artisan = 35 } },
+}
+Plan.CHAIN = {
+	{ key = 'hired', title = "You're Hired!", rep = 3000, favor = 25, crates = 3 },
+	{ key = 'deliveries', title = 'Special Deliveries', rep = 4000, favor = 30, writs = 3 },
+}
+function Plan.SetRules(mode)
+	local r = Plan.RULES[mode] and mode or 'daily'
+	ns.Rules = r
+	if D.rep then for k, v in pairs(Plan.RULES[r].rep) do D.rep[k] = v end end
+	if D.pouch then for k, v in pairs(Plan.RULES[r].pouch) do D.pouch[k] = v end end
+	return r
+end
+function Plan.OneTime() return ns.Rules == 'onetime' end
+function Plan.WritLevel(tier) return (Plan.RULES[ns.Rules or 'daily'].level or {})[tier] or Plan.MIN_LEVEL or 10 end
+Plan.SetRules('daily')
+
 function Plan.Travel(start)
 	local S = D.S[start] or D.S[D.home or 23]
 	local function sec(a, b)
@@ -164,7 +185,10 @@ function Plan.ForWrits(o)
 	for _, r in ipairs(o.rows) do
 		local map = r.place and D.places[r.place][3]
 		local zl = map and Plan.ZONE_LEVEL[map] or 0
-		if not r.place then
+		if level > 0 and Plan.WritLevel(r.tier) > level then
+			if r.cost then leftOut = leftOut + 1 end
+		elseif not r.place then
+			out[#out + 1] = r
 			out[#out + 1] = r
 		elseif level > 0 and (Plan.GATED[r.quest] or 0) > level then
 			if r.cost then leftOut = leftOut + 1 end

@@ -510,6 +510,33 @@ for _, side in ipairs(SIDES) do
 	writsRun({ name = side .. ' 60: already Exalted', faction = side, level = 60, node = cap, goal = 4, rep = 42000, expectNoPlan = true, expectText = 'already' })
 	writsRun({ name = side .. ' 60: no writs up', faction = side, level = 60, node = cap, goal = 2, market = { noWrits = true }, expectNoPlan = true })
 end
+-- one-time writs (0.24.0): every third writ already done for good; never planned again, no Expert below 20 or
+-- Artisan below 35, one day whatever the days setting, the new reputation
+local function oneTime(world)
+	local D, db = world.ns.D, world.env.WritsAndFavorsDB
+	db.rules = { seen = 'onetime', why = 'test', since = 0 }
+	world.ns.State.Rules(db)
+	for i, w in ipairs(D.writs) do if i % 3 == 0 then world.P.quests[w[2]] = true end end
+end
+local function oneTimeChecks(world, plan, p)
+	local D, Plan = world.ns.D, world.ns.Plan
+	if not Plan.OneTime() then p[#p + 1] = 'not on the one-time rules' end
+	if D.rep.journeyman ~= 175 or D.rep.expert ~= 225 or D.rep.artisan ~= 300 then p[#p + 1] = 'old reputation under one-time rules' end
+	if #plan.days ~= 1 then p[#p + 1] = ('%d days planned under one-time rules'):format(#plan.days) end
+	local done = {}
+	for i, w in ipairs(D.writs) do if i % 3 == 0 then done[w[2]] = true end end
+	for _, pk in ipairs(plan.picks) do
+		if done[pk.quest] then p[#p + 1] = 'a done writ was planned: ' .. pk.name end
+		if pk.rep ~= D.rep[pk.tier] then p[#p + 1] = pk.name .. ' planned at ' .. pk.rep .. ' rep' end
+		if Plan.WritLevel(pk.tier) > world.P.level then p[#p + 1] = ('%s (%s) planned at level %d'):format(pk.name, pk.tier, world.P.level) end
+	end
+end
+for _, side in ipairs(SIDES) do
+	local cap = CAPITAL[side]
+	writsRun({ name = side .. ' 60 one-time: Honored, days set to 7', faction = side, level = 60, node = cap, goal = 2, days = 7, held = oneTime, after = oneTimeChecks })
+	writsRun({ name = side .. ' 30 one-time: Friendly, no Artisan', faction = side, level = 30, node = cap, goal = 1, allZones = true, held = oneTime, after = oneTimeChecks, seed = 7 })
+	writsRun({ name = side .. ' 15 one-time: Friendly, Journeyman only', faction = side, level = 15, node = cap, goal = 1, allZones = true, held = oneTime, after = oneTimeChecks, seed = 8 })
+end
 -- starting from other places
 do
 	local starts = { Horde = { 25, 18, 22, 11, 48, 69 }, Alliance = { 6, 27, 39, 5, 12, 49, 80 } }

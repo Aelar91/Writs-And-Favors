@@ -1,5 +1,17 @@
 # Writs and Favors
 
+## 0.24.0
+
+Ready for Blizzard's change to Craftsman's Writs, which makes them one-time quests. The addon works out for itself which rules the game is on, and changes when the game does.
+
+- **One-time writs.** Once the game shows that writs are no longer daily (a writ's quest window, or "You're Hired!" or "Special Deliveries" appearing), plans use the new reputation: 175 for Journeyman, 225 for Expert and 300 for Artisan. The coin pouches are estimated from the new maximums (1g, 2g 50s, 6g) until pouches are seen in game. A chat line says when the switch happens.
+- **Done writs stay done.** A writ this character has handed in since the change is never planned again. Its tooltip says "already done by this character (once only)", and the table marks it as done. The game itself doesn't show this yet.
+- **Levels.** Expert writs need level 20 and Artisan writs level 35. Plans leave them out below that, and the tooltip says which level a writ needs.
+- **One day.** With one-time writs there is nothing to spread over days, so the By when choice is hidden and plans are for today.
+- **The quests after the Shipping Label.** Once the label is handed in, the plan says what's next. For "You're Hired!", that's 3 more stocked crates for +3,000 rep, 25 Favor and a Sealed Journeyman Writ. When you've taken "Special Deliveries" or finished "You're Hired!", its +4,000 counts toward your goal. The plan then includes at least the writs it still needs, counting the writs handed in since the change.
+- **By hand.** `/writs rules onetime`, `/writs rules daily`, or `/writs rules auto` to go back to what the game shows. `/writs debug` shows the rules in use and the quests it has learnt.
+- Before the change nothing is different: plans are daily, as before.
+
 ## 0.23.3
 
 - Merchant's Favor: Fill (and the Writs macro) now fills only the crates the plan chose. Before, it filled any crate it could, so empty crates of yours that the plan had left out on purpose got filled too, with your own costly items (Large Radiant Shards and the like), giving Favor you had not asked for.

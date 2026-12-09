@@ -1,6 +1,7 @@
 local _, ns = ...
 local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
 local D = ns.D
+local Plan = ns.Plan
 local State = {}
 ns.State = State
 
@@ -77,11 +78,13 @@ function State.Read(db)
 		end
 	end
 	local seen = turnedToday(db)
+	local ever = Plan.OneTime() and State.Ever(db) or {}
+	local since = db.rules and db.rules.since or 0
 	local flag, ours = 0, 0
 	for _, w in ipairs(D.writs) do
 		local quest = w[2]
 		if questDone(quest) then done[quest] = true; flag = flag + 1
-		elseif seen[quest] then done[quest] = true; ours = ours + 1 end
+		elseif seen[quest] or (ever[quest] or -1) >= since then done[quest] = true; ours = ours + 1 end
 	end
 	return { held = held, items = items, from = from, seen = { mail = me_.mailAt, bank = me_.bankAt }, done = done, doneBy = { flag = flag, ours = ours } }
 end
@@ -201,6 +204,94 @@ lf:SetScript('OnEvent', function()
 	if t - lastLook < 2 then return end
 	lastLook = t
 	pcall(State.LearnFromLog, ns.db)
+end)
+
+function State.Rules(db)
+	local r = db and db.rules or {}
+	return Plan.SetRules(r.force or r.seen or 'daily'), r.force and 'set by hand' or r.why or 'not seen yet'
+end
+local function sawRules(mode, why)
+	local db = ns.db
+	if not db then return end
+	db.rules = db.rules or {}
+	if db.rules.seen == mode then return end
+	if db.rules.seen == 'onetime' and mode == 'daily' then return end
+	db.rules.seen, db.rules.why = mode, why
+	if mode == 'onetime' then db.rules.since = db.rules.since or State.WritDay() end
+	local now = State.Rules(db)
+	if ns.Log then ns.Log('writ rules: ' .. mode .. ' (' .. why .. ')') end
+	if mode == 'onetime' and now == 'onetime' then
+		print('|cffffc840Writs and Favors|r: Craftsman\'s Writs are one-time quests now (' .. why .. '). Plans use the new reputation (175, 225, 300) and leave out the writs this character has done.')
+	end
+	if ns.Replan then pcall(ns.Replan) end
+end
+
+local chainByTitle = {}
+for _, c in ipairs(Plan.CHAIN) do chainByTitle[c.title:lower()] = c end
+local function learnChain(title, quest)
+	local c = title and chainByTitle[title:lower()]
+	if not (c and quest and quest > 0 and ns.db) then return end
+	ns.db.chain = ns.db.chain or {}
+	local t = ns.db.chain[ns.Side or 'Horde'] or {}
+	ns.db.chain[ns.Side or 'Horde'] = t
+	if t[c.key] ~= quest then
+		t[c.key] = quest
+		if ns.Log then ns.Log(('learnt quest %d: %s'):format(quest, c.title)) end
+	end
+	sawRules('onetime', '"' .. c.title .. '" is in the game')
+end
+function State.Chain(db)
+	local ids = db and db.chain and db.chain[ns.Side or 'Horde'] or {}
+	local out, nextStep = {}, nil
+	for i, c in ipairs(Plan.CHAIN) do
+		local id = ids[c.key]
+		local s = setmetatable({ id = id, done = id and questDone(id) and true or false,
+			onQuest = id and C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(id) or false }, { __index = c })
+		out[i] = s
+	end
+	if out[2] and (out[2].done or out[2].onQuest) then out[1].done = true end
+	for _, s in ipairs(out) do if not s.done then nextStep = s; break end end
+	out.next = nextStep
+	return out
+end
+
+function State.Ever(db)
+	db.ever = db.ever or {}
+	local g = me()
+	db.ever[g] = db.ever[g] or {}
+	return db.ever[g]
+end
+local rf = CreateFrame('Frame')
+for _, e in ipairs({ 'QUEST_DETAIL', 'QUEST_PROGRESS', 'QUEST_COMPLETE', 'QUEST_TURNED_IN', 'QUEST_LOG_UPDATE', 'PLAYER_ENTERING_WORLD' }) do pcall(rf.RegisterEvent, rf, e) end
+local lastLog = 0
+rf:SetScript('OnEvent', function(_, event, quest)
+	if not ns.db then return end
+	if event == 'QUEST_TURNED_IN' then
+		if writQuest[quest] then State.Ever(ns.db)[quest] = State.WritDay() end
+		return
+	end
+	if event == 'QUEST_LOG_UPDATE' or event == 'PLAYER_ENTERING_WORLD' then
+		local t = GetTime and GetTime() or 0
+		if t - lastLog < 5 then return end
+		lastLog = t
+		if GetNumQuestLogEntries and GetQuestLogTitle then
+			for i = 1, (GetNumQuestLogEntries() or 0) do
+				local ok, title, _, _, header, _, _, _, id = pcall(GetQuestLogTitle, i)
+				if ok and title and not header then learnChain(title, id) end
+			end
+		end
+		local today = State.WritDay()
+		for q, day in pairs(State.Ever(ns.db)) do
+			if day < today and questDone(q) then sawRules('onetime', 'a writ handed in on an earlier day is still done'); break end
+		end
+		return
+	end
+	local q = GetQuestID and GetQuestID()
+	if q and writQuest[q] and QuestIsDaily then
+		local ok, daily = pcall(QuestIsDaily)
+		if ok then sawRules(daily and 'daily' or 'onetime', daily and 'a writ\'s quest is daily' or 'a writ\'s quest is not daily') end
+	end
+	if q and GetTitleText then learnChain(GetTitleText(), q) end
 end)
 
 function State.Hearth()
