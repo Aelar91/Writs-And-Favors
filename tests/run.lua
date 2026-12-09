@@ -1,4 +1,4 @@
--- Writs and Favors end-to-end tests. Run from the addon folder:  luajit tests/run.lua [filter]
+-- Writs and Favors end-to-end tests: luajit test/e2e/run.lua [filter] here (luajit tests/run.lua in the release repository)
 -- Each test builds a fresh game world (tests/wow.lua), loads the addon as the game does, and plays
 -- a player's way through it: scan, plan, buy every line, take the mail, follow the guide or fill and
 -- hand in the crates, and checks what came out against what the addon promised.

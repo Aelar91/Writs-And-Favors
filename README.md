@@ -92,5 +92,6 @@ From CurseForge, or by hand: download the latest release's zip and unzip it so t
 
 ## This repository
 
-The addon as it is released. A version tag is packaged and uploaded to CurseForge by the GitHub Action in
+The addon as it is released, written by a script from its source elsewhere: changes made here by hand are not
+kept (see CLAUDE.md). A version tag is packaged and uploaded to CurseForge by the GitHub Action in
 `.github/workflows`. Licence: GPL-3.0 (LICENSE.txt); the data's sources are in CREDITS.txt.

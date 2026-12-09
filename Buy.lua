@@ -232,7 +232,6 @@ function Buy.Click(anyway)
 		end)
 		return
 	end
-	-- A price well over the plan turns the Buy button red with the rise on it (UI); clicking that red button is the go-ahead.
 	if p.over then log(('%s bought over the plan: %s each (planned %s)'):format(e.name, M(p.each), M(e.plan))) end
 	if GetMoney() < p.total then return changed('Not enough gold for ' .. e.name) end
 	step = 'buying'

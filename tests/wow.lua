@@ -5,7 +5,13 @@
 -- error it swallows still reaches the test report.
 local W = {}
 
-local ROOT = (arg and arg[0] and arg[0]:match('^(.*)[/\\]tests[/\\]')) or '.'
+-- The addon's folder: beside tests/ in the release repository, addon/WritsAndFavors from test/e2e in the source.
+local HERE = (arg and arg[0] and arg[0]:match('^(.*)[/\\]')) or '.'
+local function has(p) local f = io.open(p) if f then f:close() return true end end
+local ROOT = '.'
+for _, r in ipairs({ HERE .. '/..', HERE .. '/../../addon/WritsAndFavors' }) do
+	if has(r .. '/WritsAndFavors.toc') then ROOT = r; break end
+end
 W.ROOT = ROOT
 
 local function tocFiles()

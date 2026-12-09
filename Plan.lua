@@ -189,7 +189,6 @@ function Plan.ForWrits(o)
 			if r.cost then leftOut = leftOut + 1 end
 		elseif not r.place then
 			out[#out + 1] = r
-			out[#out + 1] = r
 		elseif level > 0 and (Plan.GATED[r.quest] or 0) > level then
 			if r.cost then leftOut = leftOut + 1 end
 		elseif sec(0, r.place) == INF then
@@ -853,9 +852,6 @@ function Plan.Favor(o)
 			if n > 0 then sealed = sealed + n * W.favor[kind][tier]; sealedCount[id] = n; sealedBack = sealedBack + n * W.money[kind][tier] end
 		end
 	end
-	-- What you hold is used before buying more of the same, but it is not free: it is worth what it would sell for
-	-- (the cheapest listing), so 2 Large Radiant Shards in your bags still cost a crate their 4g when kinds are compared.
-	-- cost is the gold you pay; worth adds what you hold at that price.
 	local books, taken = {}, {}
 	local function book(id)
 		if not books[id] then
@@ -888,7 +884,6 @@ function Plan.Favor(o)
 		b.units, b.cost, b.worth, b.top, b.free = b.units + n, b.cost + c.cost, b.worth + c.worth, max(b.top, c.top), b.free + c.free
 		bought[id] = b
 	end
-	-- back counts the Sealed crates you hold too: they pay when handed in, like the ones you buy (cost is only what you buy)
 	local got, cost, worthAll, backAll = sealed, 0, 0, sealedBack
 	while got < o.need do
 		local best

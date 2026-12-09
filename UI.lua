@@ -211,7 +211,6 @@ local function shownRoute()
 	return plan and plan.route
 end
 
-
 local function useFlights()
 	if not (ns.Net and D.G) then return 0 end
 	local known, unread = State.Flights(db)
@@ -808,7 +807,6 @@ local function build()
 	op:Hide()
 	ui.opts = op
 	if ui.status.SetMaxLines then ui.status:SetMaxLines(2) end
-
 
 	f:Hide()
 end
@@ -1447,7 +1445,6 @@ local function favorNow(noBuy)
 		return noPlan('No Waylaid Crates priced yet: open the Auction House and click Scan crates (live prices for every crate and bundle).', 'No crate prices yet')
 	end
 	plan = { favor = fp, need = need }
-	-- Fill fills only what this plan chose: your other crates (and the costly items for them) stay as they are
 	local budget = {}
 	for _, c in ipairs(fp.crates) do for _, bd in ipairs(c.bundles) do budget[c.id .. ':' .. bd.item] = bd.count end end
 	ui.fillBudget, ui.fillPending = budget, nil
@@ -1844,7 +1841,6 @@ ev:SetScript('OnEvent', function(_, event, arg)
 end)
 
 local GetItemCount_ = (C_Item and C_Item.GetItemCount) or GetItemCount
--- With a Favor plan up, Fill keeps to the crates and bundles it chose (ui.fillBudget); with none, it fills what it can.
 local function fillBudget()
 	if ui and ui.fillBudget and plan and plan.favor and (FAVOR_ONLY or mine().mode == 'favor') then return ui.fillBudget end
 end
@@ -1888,7 +1884,6 @@ function ui_fillButton(parent, w)
 		if (UnitCastingInfo and UnitCastingInfo('player')) or (UnitChannelInfo and UnitChannelInfo('player')) then pick = nil end
 		self:SetAttribute('macrotext', pick and ('/use item:' .. pick.crate .. '\n/use item:' .. pick.item .. '\n/click StaticPopup1Button1') or '')
 		if pick then ns.Log(('fill: crate %d with %d x %d'):format(pick.crate, pick.n, pick.item)) end
-		-- counted off the plan's budget once the crate has gone from the bags (see bagWatch)
 		ui.fillPending = pick and fillBudget() and { key = pick.crate .. ':' .. pick.item, crate = pick.crate, had = GetItemCount_(pick.crate) or 0 } or nil
 	end)
 	b:SetScript('PostClick', function() C_Timer.After(0.5, function() if ui then ui.fill.update() end end) end)

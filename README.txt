@@ -1,4 +1,4 @@
-Writs and Favors 0.24.0
+Writs and Favors 0.24.1
 =======================
 
 Craftsman's Writs and Merchant's Favor, planned in game. It scans the Auction House, picks the writs that reach your

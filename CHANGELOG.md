@@ -1,5 +1,9 @@
 # Writs and Favors
 
+## 0.24.1
+
+- Fixed in 0.24.0: a writ whose hand-in the addon doesn't know yet was counted twice when planning, so a plan could ask for it twice.
+
 ## 0.24.0
 
 Ready for Blizzard's change to Craftsman's Writs, which makes them one-time quests. The addon works out for itself which rules the game is on, and changes when the game does.

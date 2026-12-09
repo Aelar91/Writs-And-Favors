@@ -2,7 +2,7 @@
 local _, ns = ...
 local D = {}
 ns.DA = D
-D.built = "2026-11-29"
+D.built = "2026-12-09"
 D.side = "Alliance"
 D.faction = 2586 -- Azeroth Commerce Authority
 D.factionName = "Azeroth Commerce Authority"
