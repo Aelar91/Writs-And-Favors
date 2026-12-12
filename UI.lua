@@ -467,7 +467,7 @@ local function build()
 		local eb = CreateFrame('EditBox', PREFIX .. 'FavorWant', f)
 		eb:SetSize(64, 24)
 		S.Box(eb, C.panel, C.border)
-		if not eb:SetFont(S.Font(), 12, '') then eb:SetFont(STANDARD_TEXT_FONT, 12, '') end
+		S.SetFont(eb, 12, '')
 		eb:SetTextColor(C.text[1], C.text[2], C.text[3])
 		eb:SetAutoFocus(false); eb:SetNumeric(true); eb:SetMaxLetters(5); eb:SetTextInsets(8, 8, 0, 0)
 		local function apply()
