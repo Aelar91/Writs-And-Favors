@@ -335,7 +335,7 @@ end
 
 local function inFight(quiet)
 	if not (InCombatLockdown and InCombatLockdown()) then return false end
-	if not quiet then print('|cffffc840Writs and Favors|r: not in combat. Try again once the fight is over.') end
+	if not quiet then ns.Say('not in combat. Try again once the fight is over.') end
 	return true
 end
 local function dock()
@@ -467,7 +467,7 @@ local function build()
 		local eb = CreateFrame('EditBox', PREFIX .. 'FavorWant', f)
 		eb:SetSize(64, 24)
 		S.Box(eb, C.panel, C.border)
-		if not eb:SetFont(S.Font(), 12, '') then eb:SetFont(STANDARD_TEXT_FONT, 12, '') end
+		S.SetFont(eb, 12, '')
 		eb:SetTextColor(C.text[1], C.text[2], C.text[3])
 		eb:SetAutoFocus(false); eb:SetNumeric(true); eb:SetMaxLetters(5); eb:SetTextInsets(8, 8, 0, 0)
 		local function apply()
@@ -1407,7 +1407,7 @@ end
 local function sendToRXP(route)
 	route = route or (plan and plan.route)
 	if not route then return refresh('Scan first: there is no plan yet', true) end
-	local name = 'Writs ' .. date('%d %b %H:%M')
+	local name = (ns.T and ns.T('Writs') or 'Writs') .. ' ' .. date(ns.T and '%d/%m %H:%M' or '%d %b %H:%M')
 	local ok0, text = pcall(Guide.Text, route, name)
 	if not ok0 then return refresh('Guide failed: ' .. tostring(text), true) end
 	db.guide = { name = name, text = text, day = State.WritDay() }
@@ -1594,7 +1594,9 @@ local function waypoint()
 		TomTom:AddWaypoint(h.map, x, y, { title = h.npc, persistent = false })
 		return refresh(('TomTom waypoint: %s, %s %.1f, %.1f'):format(h.npc, h.zone, h.x, h.y))
 	end
-	DEFAULT_CHAT_FRAME:AddMessage(('%s: %s %.1f, %.1f'):format(h.npc, h.zone, h.x, h.y))
+	local line = ('%s: %s %.1f, %.1f'):format(h.npc, h.zone, h.x, h.y)
+	if ns.T then line = ns.T(line) end
+	DEFAULT_CHAT_FRAME:AddMessage(line)
 	refresh(('%s is at %s %.1f, %.1f (no waypoint addon)'):format(h.npc, h.zone, h.x, h.y))
 end
 
@@ -1666,7 +1668,7 @@ local function favorHeld()
 end
 
 local function debugDump()
-	local function say(s) DEFAULT_CHAT_FRAME:AddMessage('|cff33ccffWrits:|r ' .. s) end
+	local function say(s) ns.Say(s, true) end
 	local raw, standing, name = State.Rep()
 	local goal = State.GOALS[settings().goal] or State.GOALS[2]
 	local s = settings()
@@ -2238,7 +2240,7 @@ local function slash(arg)
 		elseif r == 'auto' then db.rules.force = nil end
 		if db.rules.force == 'onetime' or db.rules.seen == 'onetime' then db.rules.since = db.rules.since or State.WritDay() end
 		local now, why = State.Rules(db)
-		DEFAULT_CHAT_FRAME:AddMessage(('|cff33ccffWrits:|r Writ rules: %s (%s). /writs rules daily, onetime or auto.'):format(now == 'onetime' and 'one-time, 175 / 225 / 300 rep' or 'daily, 75 / 125 / 200 rep', why))
+		ns.Say(('Writ rules: %s (%s). /writs rules daily, onetime or auto.'):format(now == 'onetime' and 'one-time, 175 / 225 / 300 rep' or 'daily, 75 / 125 / 200 rep', why), true)
 		if ui and ui.doPlan and plan then ui.doPlan() elseif ui then refresh() end
 		return
 	end
@@ -2248,7 +2250,7 @@ local function slash(arg)
 		local c = State.Char(db)
 		if arg:match('forget') then
 			c.mail, c.mailAt, c.bank, c.bankAt, c.bought = {}, nil, {}, nil, nil
-			print('|cffffc840Writs and Favors|r: forgot the mail and bank snapshots, and what was bought and not collected, for this character. Open the mailbox and the bank to read them again.')
+			ns.Say('forgot the mail and bank snapshots, and what was bought and not collected, for this character. Open the mailbox and the bank to read them again.')
 			if ui and ui.doPlan and mine().mode ~= 'favor' then ui.doPlan() end
 			return
 		end
@@ -2257,15 +2259,15 @@ local function slash(arg)
 		for _, w in ipairs(D.writs) do names[w[1]] = w[7]; names[w[3]] = names[w[3]] or w[8] end
 		local now = GetServerTime and GetServerTime() or time()
 		local function age(t) return t and (math.floor((now - t) / 60) .. ' min ago') or 'never' end
-		print('|cffffc840Writs and Favors|r: what the plans count as held (writs and their items only):')
+		ns.Say('what the plans count as held (writs and their items only):')
 		for _, src in ipairs({ 'bags', 'mail', 'bank', 'bought' }) do
 			local lines = {}
 			for id, n in pairs(st.from[src] or {}) do if names[id] then lines[#lines + 1] = n .. ' x ' .. names[id] end end
 			table.sort(lines)
 			local when = src == 'bags' and 'now' or src == 'bought' and 'at the AH, not collected from the mail yet' or ('read ' .. age(src == 'mail' and c.mailAt or c.bankAt))
-			print(('  %s (%s): %s'):format(src, when, #lines > 0 and table.concat(lines, ', ') or 'nothing'))
+			ns.Say(('  %s (%s): %s'):format(src, when, #lines > 0 and table.concat(lines, ', ') or 'nothing'))
 		end
-		print('  /writs held forget: forget the mail and bank snapshots (read again at the next mailbox or bank)')
+		ns.Say('  /writs held forget: forget the mail and bank snapshots (read again at the next mailbox or bank)')
 		return
 	end
 	local sc = arg:match('^%s*scale%s+([%d%.]+)')

@@ -8,7 +8,7 @@ local max, min, floor = math.max, math.min, math.floor
 local M = function(c) return Plan.Money(floor(c + 0.5)) end
 local function hex(c) return ('|cff%02x%02x%02x'):format(floor(c[1] * 255), floor(c[2] * 255), floor(c[3] * 255)) end
 local GOLD, MUTED, GREEN = hex(C.gold), hex(C.muted), hex(C.green)
-local function say(msg) print('|cffffc840Writs and Favors|r: ' .. msg) end
+local function say(msg) ns.Say(msg) end
 local function now() return GetServerTime and GetServerTime() or time() end
 
 local warned

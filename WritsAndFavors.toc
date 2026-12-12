@@ -25,6 +25,7 @@ DataAlliance.lua
 Faction.lua
 Net.lua
 Locale.lua
+zhCN.lua
 Plan.lua
 Guide.lua
 State.lua

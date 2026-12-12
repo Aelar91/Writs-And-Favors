@@ -7,6 +7,16 @@ local locale = GetLocale and GetLocale() or 'enUS'
 L.locale = locale
 L.english = locale == 'enUS' or locale == 'enGB'
 
+-- One place for the addon's chat messages, so a locale pack can translate them:
+-- ns.T is nil unless a locale file installs one (identity otherwise).
+local PREFIX = '|cffffc840Writs and Favors|r: '
+local SHORT = '|cff33ccffWrits:|r '
+function ns.Say(msg, short)
+	msg = tostring(msg)
+	if ns.T then msg = ns.T(msg) end
+	print((short and SHORT or PREFIX) .. msg)
+end
+
 local slots, pending, left = {}, {}, 0
 local function slot(id, t, k)
 	slots[id] = slots[id] or {}
