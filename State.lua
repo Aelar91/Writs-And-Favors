@@ -189,7 +189,7 @@ function State.LearnFromLog(db)
 				n = n + 1
 				if not told[quest] then
 					told[quest] = true
-					print(('|cffffc840Writs and Favors|r: learnt where %s is handed in: %s %.1f, %.1f (/writs places lists them all)'):format(w[7], db.learned[quest].zone, db.learned[quest].x, db.learned[quest].y))
+					ns.Say(('learnt where %s is handed in: %s %.1f, %.1f (/writs places lists them all)'):format(w[7], db.learned[quest].zone, db.learned[quest].x, db.learned[quest].y))
 				end
 			end
 		end
@@ -221,7 +221,7 @@ local function sawRules(mode, why)
 	local now = State.Rules(db)
 	if ns.Log then ns.Log('writ rules: ' .. mode .. ' (' .. why .. ')') end
 	if mode == 'onetime' and now == 'onetime' then
-		print('|cffffc840Writs and Favors|r: Craftsman\'s Writs are one-time quests now (' .. why .. '). Plans use the new reputation (175, 225, 300) and leave out the writs this character has done.')
+		ns.Say('Craftsman\'s Writs are one-time quests now (' .. why .. '). Plans use the new reputation (175, 225, 300) and leave out the writs this character has done.')
 	end
 	if ns.Replan then pcall(ns.Replan) end
 end

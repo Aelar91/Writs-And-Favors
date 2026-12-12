@@ -150,7 +150,7 @@ function Options.Open()
 	register()
 	if not panel then return false end
 	if InCombatLockdown and InCombatLockdown() then
-		print('|cffffc840Writs and Favors|r: not in combat. Open the options again once the fight is over')
+		ns.Say('not in combat. Open the options again once the fight is over')
 		return false
 	end
 	if category and Settings and Settings.OpenToCategory then

@@ -17,6 +17,12 @@ S.colors = {
 local C = S.colors
 
 local font
+-- Locales whose text needs glyphs a Latin-only face has not got (the panel shows the
+-- game's own item names, so Expressway would drop them): use the client's own font.
+local GLYPH_LOCALES = { zhCN = true, zhTW = true, koKR = true, ruRU = true }
+
+-- A font path is only usable if the client can actually open the file: SetFont throws
+-- on a missing asset instead of returning false, which used to kill the whole panel.
 local function resolves(path, size)
 	if type(path) ~= 'string' or path == '' then return false end
 	local host = UIParent
@@ -30,23 +36,30 @@ end
 
 function S.Font()
 	if font then return font end
-	local lsm = LibStub and LibStub('LibSharedMedia-3.0', true)
-	local f = lsm and lsm:Fetch('font', 'Expressway', true)
-	if not f and type(EllesmereUI) == 'table' then f = EllesmereUI.EXPRESSWAY end
-	local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-	if not f and loaded and loaded('EllesmereUI') then
-		for _, path in ipairs({
-			'Interface\\AddOns\\EllesmereUI\\media\\fonts\\EUI Highway.ttf',
-			'Interface\\AddOns\\EllesmereUI\\media\\fonts\\Expressway.TTF',
-		}) do
-			if resolves(path) then f = path; break end
+	local f
+	local locale = GetLocale and GetLocale()
+	if not (locale and GLYPH_LOCALES[locale]) then
+		local lsm = LibStub and LibStub('LibSharedMedia-3.0', true)
+		f = lsm and lsm:Fetch('font', 'Expressway', true)
+		if not f and type(EllesmereUI) == 'table' then f = EllesmereUI.EXPRESSWAY end
+		if not f then
+			local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+			if loaded and loaded('EllesmereUI') then
+				for _, path in ipairs({
+					'Interface\\AddOns\\EllesmereUI\\media\\fonts\\EUI Highway.ttf', -- current EllesmereUI name for Expressway
+					'Interface\\AddOns\\EllesmereUI\\media\\fonts\\Expressway.TTF', -- older EllesmereUI builds
+				}) do
+					if resolves(path) then f = path; break end
+				end
+			end
 		end
+		if f and not resolves(f) then f = nil end
 	end
-	if f and not resolves(f) then f = nil end
 	font = f or STANDARD_TEXT_FONT
 	return font
 end
 
+-- Set a font without ever throwing: fall back to the client font.
 function S.SetFont(fs, size, flags)
 	size, flags = size or 12, flags or ''
 	local ok, res = pcall(fs.SetFont, fs, S.Font(), size, flags)
@@ -86,9 +99,21 @@ local function settle()
 end
 S.Settle = settle
 
+-- Localisation hook: ns.T is installed by zhCN.lua (identity when it is absent).
+local function tr(s)
+	local f = ns.T
+	if f and type(s) == 'string' then return f(s) end
+	return s
+end
+
 function S.Text(parent, size, color, justify)
 	local t = parent:CreateFontString(nil, 'OVERLAY')
 	S.SetFont(t, size or 12, '')
+	local setText = t.SetText
+	t.SetText = function(self, s)
+		if type(s) == 'string' then s = tr(s) end
+		return setText(self, s)
+	end
 	fresh[#fresh + 1] = t
 	if not waiting and C_Timer and C_Timer.After then waiting = true; C_Timer.After(0.1, settle) end
 	local c = color or C.text

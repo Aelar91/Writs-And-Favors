@@ -9,7 +9,7 @@ ns.Nav = Nav
 local STAR = 1
 local NEAR = 4 -- map units (a hundredth of the map across) that count as there
 local win, nav, ttPin -- the window; the saved state { steps, at, name, day }; TomTom's waypoint
-local function say(msg) print('|cffffc840Writs and Favors|r: ' .. msg) end
+local function say(msg) ns.Say(msg) end
 local function log(msg) if ns.Log then ns.Log('guide: ' .. msg) end end
 local function hex(c) return ('|cff%02x%02x%02x'):format(c[1] * 255, c[2] * 255, c[3] * 255) end
 local GOLD, MUTED, GREEN = hex(C.gold), hex(C.muted), hex(C.green)

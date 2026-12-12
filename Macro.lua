@@ -37,13 +37,13 @@ function Macro.Update(force)
 		if text == '#showtooltip' and not force then return false end
 		local n = GetNumMacros and GetNumMacros() or 0
 		if n >= (MAX_ACCOUNT_MACROS or 120) then
-			if not told then told = true; print('|cffffc840Writs and Favors|r: no room for its macro (your general macros are full).') end
+			if not told then told = true; ns.Say('no room for its macro (your general macros are full).') end
 			return false
 		end
 		local ok = pcall(CreateMacro, Macro.NAME, ICON, text, nil)
 		if ok and not told then
 			told = true
-			print('|cffffc840Writs and Favors|r: made a macro called "Writs" (Esc, Macros, General). Put it on a key: it opens coin pouches, uses the step\'s writ, fills crates and puts receipts on them. /writs macro picks it up.')
+			ns.Say('made a macro called "Writs" (Esc, Macros, General). Put it on a key: it opens coin pouches, uses the step\'s writ, fills crates and puts receipts on them. /writs macro picks it up.')
 		end
 		return ok
 	end
@@ -51,12 +51,12 @@ function Macro.Update(force)
 	return (pcall(EditMacro, i, Macro.NAME, nil, text))
 end
 function Macro.Pickup()
-	if InCombatLockdown and InCombatLockdown() then print('|cffffc840Writs and Favors|r: not in combat.'); return false end
+	if InCombatLockdown and InCombatLockdown() then ns.Say('not in combat.'); return false end
 	Macro.Update(true)
 	local i = GetMacroIndexByName and GetMacroIndexByName(Macro.NAME) or 0
 	if i == 0 or not PickupMacro then return false end
 	PickupMacro(i)
-	print('|cffffc840Writs and Favors|r: the "Writs" macro is on your cursor. Drop it on an action bar, then give that button a key.')
+	ns.Say('the "Writs" macro is on your cursor. Drop it on an action bar, then give that button a key.')
 	return true
 end
 
@@ -109,13 +109,13 @@ function Macro.TalkOn(more)
 	local keys = Macro.Keys()
 	if #keys == 0 then
 		if ns.Log then ns.Log('hand-in key: the Writs macro has no key') end
-		if not talk.told then talk.told = true; print('|cffffc840Writs and Favors|r: the game closes the window after each crate. Put the "Writs" macro on a key (/writs macro) and that key will talk to the hand-in for each next crate.') end
+		if not talk.told then talk.told = true; ns.Say('the game closes the window after each crate. Put the "Writs" macro on a key (/writs macro) and that key will talk to the hand-in for each next crate.') end
 		return false
 	end
 	for _, k in ipairs(keys) do pcall(SetOverrideBinding, owner, true, k, 'INTERACTTARGET') end
 	talk.on, talk.name = true, UnitName and UnitName('target') or nil
 	if ns.Log then ns.Log('hand-in key: ' .. table.concat(keys, ', ') .. ' talks to ' .. tostring(talk.name)) end
-	if not talk.said then talk.said = true; print('|cffffc840Writs and Favors|r: press your Writs key (' .. keys[1] .. ') for each next crate: it talks to the hand-in for you.') end
+	if not talk.said then talk.said = true; ns.Say('press your Writs key (' .. keys[1] .. ') for each next crate: it talks to the hand-in for you.') end
 	local function watch()
 		if not talk.on then return end
 		local ok, left = pcall(talk.more)
