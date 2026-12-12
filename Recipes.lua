@@ -252,7 +252,7 @@ local function build()
 	local eb = CreateFrame('EditBox', PREFIX .. 'RecipeSearch', f)
 	eb:SetSize(190, 24); eb:SetPoint('TOPLEFT', PAD, -38)
 	S.Box(eb, C.panel, C.border)
-	if not eb:SetFont(S.Font(), 12, '') then eb:SetFont(STANDARD_TEXT_FONT, 12, '') end
+	S.SetFont(eb, 12, '')
 	eb:SetTextColor(C.text[1], C.text[2], C.text[3])
 	eb:SetAutoFocus(false); eb:SetMaxLetters(40); eb:SetTextInsets(8, 8, 0, 0)
 	eb.hint = S.Text(eb, 12, C.muted); eb.hint:SetPoint('LEFT', 8, 0); eb.hint:SetText('Search')
