@@ -14,19 +14,20 @@ Plan.RULES = {
 		level = { journeyman = 10, expert = 20, artisan = 35 } },
 }
 Plan.CHAIN = {
-	{ key = 'hired', title = "You're Hired!", rep = 3000, favor = 25, crates = 3 },
-	{ key = 'deliveries', title = 'Special Deliveries', rep = 4000, favor = 30, writs = 3 },
+	{ key = 'hired', title = "You're Hired!", rep = 3000, favor = 25, crates = 3, quest = { Horde = 100361, Alliance = 100360 } },
+	{ key = 'deliveries', title = 'Special Deliveries', rep = 4000, favor = 30, writs = 3, quest = { Horde = 100363, Alliance = 100362 } },
 }
+Plan.PATCH_DAY = 499096
 function Plan.SetRules(mode)
-	local r = Plan.RULES[mode] and mode or 'daily'
+	local r = Plan.RULES[mode] and mode or 'onetime'
 	ns.Rules = r
 	if D.rep then for k, v in pairs(Plan.RULES[r].rep) do D.rep[k] = v end end
 	if D.pouch then for k, v in pairs(Plan.RULES[r].pouch) do D.pouch[k] = v end end
 	return r
 end
 function Plan.OneTime() return ns.Rules == 'onetime' end
-function Plan.WritLevel(tier) return (Plan.RULES[ns.Rules or 'daily'].level or {})[tier] or Plan.MIN_LEVEL or 10 end
-Plan.SetRules('daily')
+function Plan.WritLevel(tier) return (Plan.RULES[ns.Rules or 'onetime'].level or {})[tier] or Plan.MIN_LEVEL or 10 end
+Plan.SetRules('onetime')
 
 function Plan.Travel(start)
 	local S = D.S[start] or D.S[D.home or 23]
@@ -432,7 +433,7 @@ function Plan.ForLevel(level, ladder, held)
 	for id, n in pairs(held) do if not no[id] then h[id] = n end end
 	return function(id) if no[id] then return nil end return ladder(id) end, h, out, least
 end
-function Plan.LabelCrate(ladder, held, units)
+function Plan.LabelCrate(ladder, held, units, count, make)
 	local h, gone = {}, {}
 	for id, n in pairs(held) do h[id] = n end
 	for _, u in ipairs(units or {}) do
@@ -449,8 +450,8 @@ function Plan.LabelCrate(ladder, held, units)
 		end
 		return out
 	end
-	local ok, r = pcall(Plan.Favor, { need = 1, ladder = rest, held = h })
-	if ok and r and not r.short and #r.crates > 0 then return r end
+	local ok, r = pcall(Plan.Favor, { need = 0, count = count or 1, ladder = rest, held = h, make = make })
+	if ok and r and (#r.crates > 0 or (r.sealedN or 0) > 0) then return r end
 end
 function Plan.FillHeld(ladder, held)
 	local isCrate, n, sell = {}, 0, 0
@@ -520,10 +521,10 @@ function Plan.Receipts(o)
 		local short = max(0, max(0, n - (o.receiptsHeld or 0)) * R.favor + extra - (o.favorHeld or 0))
 		local fp, favorGold = nil, 0
 		if short > 0 then
-			local ok, r = pcall(Plan.Favor, { need = short, ladder = o.ladder, held = have })
+			local ok, r = pcall(Plan.Favor, { need = short, count = o.count, ladder = o.ladder, held = have, make = o.make })
 			if not ok or not r or r.short then memo[n] = false; anyFavorFail = true; return nil end
-			fp, favorGold = r, max(0, (r.cost or 0) - (r.back or 0))
-		end
+			fp, favorGold = r, r.cost or 0
+		else favorGold = o.countCost or 0 end
 		local used, bought = {}, {}
 		if fp then
 			for _, c in ipairs(fp.crates) do used[c.id] = (used[c.id] or 0) + c.count end
@@ -602,7 +603,7 @@ function Plan.Receipts(o)
 	end
 	local base = goalFor(o.need)
 	local zero = extra > 0 and zeroPlan() or nil
-	local best, bestTotal, bestOk = nil, zero and zero.total or (base.gold + (base.travel or 0)), base.got >= o.need
+	local best, bestTotal, bestOk = nil, zero and zero.total or (base.gold + (base.travel or 0) + (o.countCost or 0)), base.got >= o.need
 	if not zero then tries[#tries + 1] = '0: ' .. Plan.Money(bestTotal) end
 	local seen = {}
 	for _, n in ipairs({ top or 0, floor((top or 0) / 2 + 0.5) }) do
@@ -713,11 +714,11 @@ function Plan.Route(o)
 		end
 	end
 	local receipts = (o.receipts or 0) > 0 and o.receipts or nil
-	if (o.label or o.crates or receipts) and D.dokimi then
+	if (o.label or o.crates or receipts or o.chain) and D.dokimi then
 		if not byPlace[D.dokimi] then byPlace[D.dokimi] = {}; rows[#rows + 1] = D.dokimi end
 	end
 	local order = Plan.BestOrder(rows, quick)
-	if o.receiptsLast and receipts and D.dokimi then
+	if ((o.receiptsLast and receipts) or o.chainLast) and D.dokimi then
 		for i, r in ipairs(order) do if r == D.dokimi then table.remove(order, i); order[#order + 1] = r; break end end
 	end
 	local seq
@@ -744,6 +745,9 @@ function Plan.Route(o)
 			leg.label = o.label and s.row == D.dokimi and o.label or nil
 			leg.crates = o.crates and s.row == D.dokimi and o.crates or nil
 			leg.receipts = receipts and s.row == D.dokimi and receipts or nil
+			leg.chain = o.chain and s.row == D.dokimi and o.chain or nil
+			leg.fill = leg.crates and o.fill and #o.fill > 0 and o.fill or nil
+			leg.make = s.row == D.dokimi and o.make and #o.make > 0 and o.make or nil
 			leg.receiptFill = leg.receipts and o.receiptFill and #o.receiptFill > 0 and o.receiptFill or nil
 		end
 		legs[#legs + 1] = leg
@@ -836,105 +840,298 @@ function Plan.RouteSteps(route)
 			end
 			if l.receipts then names[#names + 1] = l.receipts .. ' crate' .. (l.receipts == 1 and '' or 's') .. ' with a Forged Delivery Receipt' end
 			if l.label then names[#names + 1] = 'Shipping Label' end
+			if l.chain and l.chain.hired then names[#names + 1] = l.chain.hired.title end
+			if l.chain and l.chain.deliveries then names[#names + 1] = l.chain.deliveries.title end
 			out[#out + 1] = { kind = 'stop', at = t, row = l.row, writs = l.writs, label = l.label, text = label .. (zone and (', ' .. zone) or '') .. ': ' .. table.concat(names, ', ') }
 		end
 	end
 	return out
 end
 
+function Plan.Makeable(skills)
+	local out
+	for _, r in ipairs(D.waylaid.recipes or {}) do
+		if skills and (skills[r[2]] or 0) >= r[3] then
+			out = out or {}
+			out[r[1]] = out[r[1]] or {}
+			table.insert(out[r[1]], r)
+		end
+	end
+	return out
+end
+
+local MAKE_SAVES = 0.95
+local favorPlan
 function Plan.Favor(o)
+	local r = favorPlan(o, o.make)
+	if #r.make > 0 then
+		local plain = favorPlan(o)
+		if not plain.short and (r.short or plain.worth <= r.worth) then return plain end
+	end
+	return r
+end
+function favorPlan(o, make)
 	local W = D.waylaid
-	local held = o.held or {}
-	local sealed, sealedCount, sealedBack = 0, {}, 0
+	local held, count = o.held or {}, o.count or 0
+	local sealed, sealedCount, sealedBack, sealedN = 0, {}, 0, 0
 	for kind, tiers in pairs(W.sealed) do
 		for tier, id in pairs(tiers) do
 			local n = held[id] or 0
-			if n > 0 then sealed = sealed + n * W.favor[kind][tier]; sealedCount[id] = n; sealedBack = sealedBack + n * W.money[kind][tier] end
+			if n > 0 then
+				sealed, sealedN = sealed + n * W.favor[kind][tier], sealedN + n
+				sealedCount[id] = n
+				sealedBack = sealedBack + n * W.money[kind][tier]
+			end
 		end
 	end
 	local books, taken = {}, {}
 	local function book(id)
 		if not books[id] then
-			local b, lad = {}, o.ladder(id) or {}
-			if (held[id] or 0) > 0 then b[1] = { (not o.heldFree and lad[1] and lad[1][1]) or 0, held[id], true } end
-			for _, l in ipairs(lad) do b[#b + 1] = l end
+			local b, lad, shop = {}, o.ladder(id) or {}, make and W.vendor and W.vendor[id]
+			local each = lad[1] and lad[1][1]
+			if shop and (not each or shop < each) then each = shop end
+			if (held[id] or 0) > 0 then b[1] = { (not o.heldFree and each) or 0, held[id], 'held' } end
+			for _, l in ipairs(lad) do
+				if shop and l[1] >= shop then break end
+				b[#b + 1] = l
+			end
+			if shop then b[#b + 1] = { shop, INF, 'shop' } end
 			books[id] = b
 		end
 		return books[id]
 	end
-	local function nextUnits(id, n)
-		local skip, left, cost, worth, top, free = taken[id] or 0, n, 0, 0, 0, 0
+	local function buyUnits(id, n, over)
+		local skip, left = (taken[id] or 0) + (over and over[id] or 0), n
+		local t = { id = id, n = n, cost = 0, worth = 0, top = 0, free = 0, shop = 0, shopCost = 0 }
 		for _, l in ipairs(book(id)) do
-			local u, q, mine = l[1], l[2], l[3]
+			local u, q, from = l[1], l[2], l[3]
 			local here = max(0, q - skip)
 			skip = max(0, skip - q)
 			if here > 0 then
 				local k = min(here, left)
-				worth, left = worth + k * u, left - k
-				if mine then free = free + k else cost = cost + k * u; top = u end
-				if left == 0 then return { cost = cost, worth = worth, top = top, free = free } end
+				t.worth, left = t.worth + k * u, left - k
+				if from == 'held' then t.free = t.free + k
+				else
+					t.cost = t.cost + k * u
+					if from == 'shop' then t.shop, t.shopCost = t.shop + k, t.shopCost + k * u else t.top = u end
+				end
+				if left == 0 then return { cost = t.cost, worth = t.worth, takes = { t }, crafts = {} } end
 			end
 		end
 		return nil
 	end
-	local plan, order, bought = {}, {}, {}
-	local function take(id, n, c)
-		taken[id] = (taken[id] or 0) + n
-		local b = bought[id] or { item = id, units = 0, cost = 0, worth = 0, top = 0, free = 0 }
-		b.units, b.cost, b.worth, b.top, b.free = b.units + n, b.cost + c.cost, b.worth + c.worth, max(b.top, c.top), b.free + c.free
-		bought[id] = b
+	local units
+	local function madeUnits(id, n, over, recipe)
+		local over2 = {}
+		for k, v in pairs(over or {}) do over2[k] = v end
+		local out = { cost = 0, worth = 0, takes = {}, crafts = {} }
+		local function put(q)
+			out.cost, out.worth = out.cost + q.cost, out.worth + q.worth
+			for _, t in ipairs(q.takes) do out.takes[#out.takes + 1] = t; over2[t.id] = (over2[t.id] or 0) + t.n end
+			for _, c in ipairs(q.crafts) do out.crafts[#out.crafts + 1] = c end
+		end
+		local mine = min(n, max(0, (held[id] or 0) - (taken[id] or 0) - (over2[id] or 0)))
+		if mine > 0 then put(buyUnits(id, mine, over2)) end
+		if n - mine <= 0 then return nil end
+		local times = ceil((n - mine) / recipe[4])
+		for _, r in ipairs(recipe[5]) do
+			local q = units(r[1], r[2] * times, over2)
+			if not q then return nil end
+			put(q)
+		end
+		out.crafts[#out.crafts + 1] = { item = id, n = times * recipe[4], prof = recipe[2] }
+		return out
 	end
-	local got, cost, worthAll, backAll = sealed, 0, 0, sealedBack
-	while got < o.need do
-		local best
-		for _, c in ipairs(W.crates) do
-			local id, tier, kind = c[1], c[2], c[3]
-			local favor = W.favor[kind][tier]
-			local box = favor and nextUnits(id, 1)
-			if box then
-				for _, opt in ipairs(c[5]) do
-					local fill = nextUnits(opt[1], opt[2])
-					if fill then
-						local per = (box.worth + fill.worth - (W.money[kind][tier] or 0)) / favor
-						if not best or per < best.per then best = { c = c, opt = opt, box = box, fill = fill, favor = favor, per = per } end
+	function units(id, n, over)
+		local best = buyUnits(id, n, over)
+		for _, recipe in ipairs(make and make[id] or {}) do
+			local m = madeUnits(id, n, over, recipe)
+			if m and (not best or m.worth <= best.worth * MAKE_SAVES) then best = m end
+		end
+		return best
+	end
+	local opts, usedBy = {}, {}
+	local function hangs(id, x)
+		if x.on[id] then return end
+		x.on[id] = true
+		usedBy[id] = usedBy[id] or {}
+		table.insert(usedBy[id], x)
+		for _, recipe in ipairs(make and make[id] or {}) do for _, r in ipairs(recipe[5]) do hangs(r[1], x) end end
+	end
+	for _, c in ipairs(W.crates) do
+		local favor = W.favor[c[3]][c[2]]
+		if favor and #book(c[1]) > 0 then
+			for _, opt in ipairs(c[5]) do
+				local x = { c = c, opt = opt, favor = favor, back = W.money[c[3]][c[2]] or 0, on = {} }
+				hangs(c[1], x)
+				hangs(opt[1], x)
+				opts[#opts + 1] = x
+			end
+		end
+	end
+	local function price(x)
+		if not x.fresh then
+			x.fresh, x.box = true, buyUnits(x.c[1], 1)
+			x.fill = x.box and units(x.opt[1], x.opt[2]) or nil
+			x.worth = x.fill and x.box.worth + x.fill.worth - x.back or nil
+		end
+		return x.worth
+	end
+	local steps, got, worthAll, n
+	local function clear()
+		for id in pairs(taken) do for _, x in ipairs(usedBy[id] or {}) do x.fresh = nil end end
+		taken, steps, got, worthAll, n = {}, {}, sealed, 0, sealedN
+	end
+	local function take(x)
+		steps[#steps + 1] = { x = x, box = x.box, fill = x.fill, worth = x.worth }
+		got, worthAll, n = got + x.favor, worthAll + x.worth, n + 1
+		for _, q in ipairs({ x.box, x.fill }) do
+			for _, t in ipairs(q.takes) do
+				taken[t.id] = (taken[t.id] or 0) + t.n
+				for _, y in ipairs(usedBy[t.id] or {}) do y.fresh = nil end
+			end
+		end
+	end
+	local function again(list)
+		clear()
+		for _, x in ipairs(list) do if not price(x) then return false end; take(x) end
+		return true
+	end
+	local function listed(upTo) local l = {}; for i = 1, upTo or #steps do l[i] = steps[i].x end; return l end
+	local function prune()
+		while true do
+			local worst
+			for i, s in ipairs(steps) do
+				if s.worth > 0 and got - s.x.favor >= o.need and n - 1 >= count and (not worst or s.worth > steps[worst].worth) then worst = i end
+			end
+			if not worst then return end
+			local l = listed()
+			table.remove(l, worst)
+			again(l)
+		end
+	end
+	clear()
+	local TAIL, NEAR = 320, 60
+	local ends = {}
+	local function endings()
+		local units5, few, best = max(0, ceil((o.need - got) / 5)), max(0, count - n), {}
+		if units5 > TAIL / 5 or few > 8 then return end
+		for _, x in ipairs(opts) do
+			local w = price(x)
+			if w and (not best[x.favor] or w < best[x.favor].worth) then best[x.favor] = x end
+		end
+		local kinds = {}
+		for _, x in pairs(best) do kinds[#kinds + 1] = x end
+		table.sort(kinds, function(a, b) return a.favor < b.favor end)
+		local w, by = {}, {}
+		for k = 0, few do
+			w[k], by[k] = {}, {}
+			for u = 0, units5 do
+				if k == 0 and u == 0 then w[k][u] = 0
+				else
+					for _, x in ipairs(kinds) do
+						local rest = w[max(0, k - 1)][max(0, u - ceil(x.favor / 5))]
+						local t = rest and rest + max(0, x.worth)
+						if t and (not w[k][u] or t < w[k][u]) then w[k][u], by[k][u] = t, x end
 					end
 				end
 			end
 		end
+		if not w[few][units5] then return end
+		local e, k, u = { total = worthAll + w[few][units5], at = #steps, near = units5 <= NEAR / 5 }, few, units5
+		while k > 0 or u > 0 do
+			local x = by[k][u]
+			e[#e + 1] = x
+			k, u = max(0, k - 1), max(0, u - ceil(x.favor / 5))
+		end
+		ends[#ends + 1] = e
+	end
+	while got < o.need or n < count do
+		endings()
+		local best, bestPer
+		for _, x in ipairs(opts) do
+			local w = price(x)
+			if w then
+				local per = got < o.need and w / x.favor or w
+				if not best or per < bestPer then best, bestPer = x, per end
+			end
+		end
 		if not best then break end
-		local c, opt = best.c, best.opt
-		take(c[1], 1, best.box)
-		take(opt[1], opt[2], best.fill)
-		local back = W.money[c[3]][c[2]] or 0
+		take(best)
+	end
+	if got >= o.need and n >= count then
+		local greedy = listed()
+		prune()
+		local kept, total = listed(), worthAll
+		table.sort(ends, function(a, b) if a.total ~= b.total then return a.total < b.total end return a.at < b.at end)
+		local tries = { [true] = 4, [false] = 4 }
+		for i = 1, #ends do
+			local near, l = ends[i].near, {}
+			if tries[near] > 0 then
+				tries[near] = tries[near] - 1
+				for j = 1, ends[i].at do l[j] = greedy[j] end
+				for _, x in ipairs(ends[i]) do l[#l + 1] = x end
+				if again(l) then
+					prune()
+					if got >= o.need and n >= count and worthAll < total then kept, total = listed(), worthAll end
+				end
+			end
+		end
+		again(kept)
+	end
+	local plan, order, bought, crafts, craftOrder = {}, {}, {}, {}, {}
+	local cost, backAll = 0, sealedBack
+	for _, s in ipairs(steps) do
+		local c, opt, back = s.x.c, s.x.opt, s.x.back
+		for _, q in ipairs({ s.box, s.fill }) do
+			for _, t in ipairs(q.takes) do
+				local b = bought[t.id] or { item = t.id, units = 0, cost = 0, worth = 0, top = 0, free = 0, shop = 0, shopCost = 0 }
+				for _, k in ipairs({ 'cost', 'worth', 'free', 'shop', 'shopCost' }) do b[k] = b[k] + t[k] end
+				b.units, b.top = b.units + t.n, max(b.top, t.top)
+				bought[t.id] = b
+			end
+			for _, m in ipairs(q.crafts) do
+				if not crafts[m.item] then crafts[m.item] = { item = m.item, n = 0, prof = m.prof }; craftOrder[#craftOrder + 1] = crafts[m.item] end
+				crafts[m.item].n = crafts[m.item].n + m.n
+			end
+		end
 		local p = plan[c[1]]
 		if not p then
-			p = { id = c[1], tier = c[2], kind = c[3], type = c[4], favor = best.favor, count = 0, cost = 0, worth = 0, crateCost = 0, back = 0, mine = 0, bundles = {}, byItem = {} }
+			p = { id = c[1], tier = c[2], kind = c[3], type = c[4], favor = s.x.favor, count = 0, cost = 0, worth = 0, crateCost = 0, back = 0, mine = 0, bundles = {}, byItem = {} }
 			plan[c[1]] = p
 			order[#order + 1] = p
 		end
 		p.count = p.count + 1
-		p.cost = p.cost + best.box.cost + best.fill.cost - back
-		p.worth = p.worth + best.box.worth + best.fill.worth - back
+		p.cost = p.cost + s.box.cost + s.fill.cost - back
+		p.worth = p.worth + s.worth
 		p.back = p.back + back
-		p.crateCost = p.crateCost + best.box.cost
-		p.mine = p.mine + best.box.free
+		p.crateCost = p.crateCost + s.box.cost
+		p.mine = p.mine + s.box.takes[1].free
 		local bd = p.byItem[opt[1]]
 		if not bd then bd = { item = opt[1], n = opt[2], count = 0, cost = 0 }; p.byItem[opt[1]] = bd; p.bundles[#p.bundles + 1] = bd end
-		bd.count, bd.cost = bd.count + 1, bd.cost + best.fill.cost
-		got = got + best.favor
-		cost = cost + best.box.cost + best.fill.cost - back
-		worthAll = worthAll + best.box.worth + best.fill.worth - back
+		bd.count, bd.cost = bd.count + 1, bd.cost + s.fill.cost
+		cost = cost + s.box.cost + s.fill.cost - back
 		backAll = backAll + back
 	end
 	for _, p in ipairs(order) do p.perFavor = p.worth / (p.favor * p.count); p.byItem = nil end
-	table.sort(order, function(a, b) return a.perFavor < b.perFavor end)
-	local buy, used = {}, {}
+	table.sort(order, function(a, b) if a.perFavor ~= b.perFavor then return a.perFavor < b.perFavor end return a.id < b.id end)
+	local buy, used, vendor = {}, {}, {}
 	for _, b in pairs(bought) do
-		local units = b.units - b.free
-		if units > 0 then buy[#buy + 1] = { item = b.item, units = units, cost = b.cost, top = b.top, held = b.free } end
+		local ah = b.units - b.free - b.shop
+		if ah > 0 then buy[#buy + 1] = { item = b.item, units = ah, cost = b.cost - b.shopCost, top = b.top, held = b.free } end
+		if b.shop > 0 then vendor[#vendor + 1] = { item = b.item, units = b.shop, cost = b.shopCost } end
 		if b.free > 0 then used[#used + 1] = { item = b.item, n = b.free, worth = b.worth - b.cost } end
 	end
-	table.sort(buy, function(a, b) return a.cost > b.cost end)
+	table.sort(buy, function(a, b) if a.cost ~= b.cost then return a.cost > b.cost end return a.item < b.item end)
+	table.sort(vendor, function(a, b) return a.item < b.item end)
 	table.sort(used, function(a, b) if a.worth ~= b.worth then return a.worth > b.worth end return a.item < b.item end)
-	return { need = o.need, got = got, cost = cost, worth = worthAll, back = backAll, short = got < o.need, sealed = sealed, sealedCount = sealedCount, crates = order, buy = buy, used = used }
+	local function depth(id)
+		local d = 0
+		for _, recipe in ipairs(make and crafts[id] and make[id] or {}) do for _, r in ipairs(recipe[5]) do d = max(d, depth(r[1])) end end
+		return crafts[id] and d + 1 or 0
+	end
+	for _, m in ipairs(craftOrder) do m.depth = depth(m.item) end
+	table.sort(craftOrder, function(a, b) if a.depth ~= b.depth then return a.depth < b.depth end return a.item < b.item end)
+	return { need = o.need, got = got, cost = cost, worth = worthAll, back = backAll, short = got < o.need or n < count, sealed = sealed, sealedCount = sealedCount, sealedN = sealedN,
+		crates = order, buy = buy, used = used, vendor = vendor, make = craftOrder }
 end

@@ -1,5 +1,22 @@
 # Writs and Favors
 
+## 0.25.0
+
+Brought up to date with Blizzard's December changes, and cheaper plans for both reputation and Favor.
+
+- **Today's rules from the start.** Writs are one-time quests giving 175, 225 and 300 reputation. 0.24 waited to see that in game and planned with the old daily figures (75, 125, 200) until it did. Writs handed in before the change no longer count as done. `/writs rules daily` still brings the old figures back.
+- **"You're Hired!" and "Special Deliveries" are in the plan.** Three more filled crates give 3,000 reputation, then three writs give 4,000. With the Shipping Label that takes a new character from Neutral to Honored with 4 crates and 3 writs, where a plan of writs alone needs about 24. The plan buys the crates, the route goes to the hand-in in the right order, and Guide me and the RestedXP guide say when to take each quest.
+- **Hand-ins in the order that counts.** With automatic hand-in on, the Shipping Label goes in first, then "You're Hired!" is taken, and only then the crates, so they count for it. The reward of "Special Deliveries" is left for you to pick.
+- **An off switch.** Some players report that "You're Hired!" isn't offered or doesn't finish. Turn the two quests off in `/writs options` and plans go without them. The addon tells you if the hand-in isn't offering it.
+- **Cheaper Favor.** Plans used to take crates by the best price per Favor until they passed the goal, often well past it. Now the last crates are chosen by what they cost, and none is bought that the goal doesn't need. The smaller the amount of Favor, the bigger the saving.
+- **Make it yourself.** With Mining, Engineering, Leatherworking or Tailoring, plans can buy ore, cloth or leather and have you make the bars, bolts or parts, where that saves at least 5%. The plan says what to make and what to get from a vendor. There is an option to turn it off.
+- **40 Linen Cloth fills the Apprentice Textiles crate.** It was left out because a beta guide said it didn't work; tested in game, it does.
+- **New crates are noticed.** If a scan finds a Waylaid Crate the addon doesn't know, it says so in chat instead of ignoring it.
+- **Favor plans count "You're Hired!"**, 25 Favor, when it makes the plan cheaper.
+- **Fixed: Forged Delivery Receipts looked cheaper than they are.** The money crates pay back was taken off their cost twice, so plans could pick receipts where writs cost less.
+- Fixed: the Shipping Label's crate cost now counts in what the hand-ins pay back, and the guide has a step to fill it.
+- The coin pouches are still estimates from the new maximums (1g, 2g 50s, 6g).
+
 ## 0.24.1
 
 - Fixed in 0.24.0: a writ whose hand-in the addon doesn't know yet was counted twice when planning, so a plan could ask for it twice.

@@ -79,7 +79,7 @@ function State.Read(db)
 	end
 	local seen = turnedToday(db)
 	local ever = Plan.OneTime() and State.Ever(db) or {}
-	local since = db.rules and db.rules.since or 0
+	local since = State.Since(db)
 	local flag, ours = 0, 0
 	for _, w in ipairs(D.writs) do
 		local quest = w[2]
@@ -208,22 +208,19 @@ end)
 
 function State.Rules(db)
 	local r = db and db.rules or {}
-	return Plan.SetRules(r.force or r.seen or 'daily'), r.force and 'set by hand' or r.why or 'not seen yet'
+	return Plan.SetRules(r.force or 'onetime'), r.force and 'set by hand' or 'since the December 2026 patch'
+end
+function State.Since(db)
+	local s = db.rules and db.rules.since
+	return s and math.min(s, Plan.PATCH_DAY) or Plan.PATCH_DAY
 end
 local function sawRules(mode, why)
 	local db = ns.db
 	if not db then return end
 	db.rules = db.rules or {}
-	if db.rules.seen == mode then return end
-	if db.rules.seen == 'onetime' and mode == 'daily' then return end
+	if db.rules.seen == mode or db.rules.seen == 'onetime' then return end
 	db.rules.seen, db.rules.why = mode, why
-	if mode == 'onetime' then db.rules.since = db.rules.since or State.WritDay() end
-	local now = State.Rules(db)
-	if ns.Log then ns.Log('writ rules: ' .. mode .. ' (' .. why .. ')') end
-	if mode == 'onetime' and now == 'onetime' then
-		print('|cffffc840Writs and Favors|r: Craftsman\'s Writs are one-time quests now (' .. why .. '). Plans use the new reputation (175, 225, 300) and leave out the writs this character has done.')
-	end
-	if ns.Replan then pcall(ns.Replan) end
+	if ns.Log then ns.Log('writ rules seen: ' .. mode .. ' (' .. why .. ')') end
 end
 
 local chainByTitle = {}
@@ -240,19 +237,66 @@ local function learnChain(title, quest)
 	end
 	sawRules('onetime', '"' .. c.title .. '" is in the game')
 end
+local function leftOf(id)
+	if not (C_QuestLog and C_QuestLog.GetQuestObjectives) then return nil end
+	local ok, list = pcall(C_QuestLog.GetQuestObjectives, id)
+	if not ok or type(list) ~= 'table' or #list == 0 then return nil end
+	local left = 0
+	for _, x in ipairs(list) do
+		if not (x and x.numRequired) then return nil end
+		if not x.finished then left = left + math.max(0, x.numRequired - (x.numFulfilled or 0)) end
+	end
+	return left
+end
 function State.Chain(db)
 	local ids = db and db.chain and db.chain[ns.Side or 'Horde'] or {}
 	local out, nextStep = {}, nil
 	for i, c in ipairs(Plan.CHAIN) do
-		local id = ids[c.key]
+		local id = ids[c.key] or c.quest[ns.Side or 'Horde']
 		local s = setmetatable({ id = id, done = id and questDone(id) and true or false,
 			onQuest = id and C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(id) or false }, { __index = c })
+		if s.onQuest then
+			local left = leftOf(id)
+			s.left = left and math.min(left, c.crates or c.writs) or nil
+		end
 		out[i] = s
 	end
 	if out[2] and (out[2].done or out[2].onQuest) then out[1].done = true end
 	for _, s in ipairs(out) do if not s.done then nextStep = s; break end end
 	out.next = nextStep
 	return out
+end
+
+local CRAFTS = { Mining = 2575, Engineering = 4036, Leatherworking = 2108, Tailoring = 3908 }
+function State.Crafts()
+	local have = {}
+	pcall(function()
+		if GetNumSkillLines and GetSkillLineInfo then
+			for i = 1, GetNumSkillLines() or 0 do
+				local name, isHeader, _, rank = GetSkillLineInfo(i)
+				if name and not isHeader then have[name] = rank or 0 end
+			end
+		elseif GetProfessions and GetProfessionInfo then
+			for _, idx in pairs({ GetProfessions() }) do
+				local name, _, rank = GetProfessionInfo(idx)
+				if name then have[name] = rank or 0 end
+			end
+		end
+	end)
+	local out = {}
+	for en, spell in pairs(CRAFTS) do
+		local name
+		pcall(function()
+			if GetSpellInfo then name = GetSpellInfo(spell)
+			elseif C_Spell and C_Spell.GetSpellInfo then local i = C_Spell.GetSpellInfo(spell); name = i and i.name end
+		end)
+		out[en] = (name and have[name]) or have[en]
+	end
+	return out
+end
+function State.Makeable(db)
+	if db and db.settings and db.settings.craft == false then return nil end
+	return Plan.Makeable(State.Crafts())
 end
 
 function State.Ever(db)

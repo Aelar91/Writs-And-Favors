@@ -8,7 +8,6 @@ It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; 
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the licence below. The data's sources are in CREDITS.txt.
 
 
-
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 

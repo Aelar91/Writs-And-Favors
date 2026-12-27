@@ -56,6 +56,15 @@ local function fillStep(out, groups, goto)
 	push(out, 'step', '    .itemcount ' .. table.concat(ids, ';') .. ',1', goto, '    +Fill your Waylaid Crates: use each one (its button) with its items in your bags')
 	for _, id in ipairs(ids) do push(out, '    .use ' .. id) end
 end
+function Guide.MakeLines(make)
+	local names, out = D.waylaid.names or {}, {}
+	for _, m in ipairs(make or {}) do out[#out + 1] = ('%d x %s (%s)'):format(m.n, names[m.item] or ('item ' .. m.item), m.prof) end
+	return out
+end
+local function chainText(c, take)
+	if take then return 'Take "' .. c.title .. '" from ' .. D.waylaid.handIn.npc end
+	return 'Hand in "' .. c.title .. '" to ' .. D.waylaid.handIn.npc .. ' (' .. (c.rep == 3000 and '3,000' or '4,000') .. ' reputation and ' .. c.favor .. ' Favor, once)'
+end
 local function crateSteps(out, groups, goto)
 	for _, g in ipairs(groups) do
 		push(out, 'step', '    .itemcount ' .. g.sealed .. ',1', goto, '    >>Talk to |cRXP_FRIENDLY_' .. clean(D.waylaid.handIn.npc) .. '|r',
@@ -71,6 +80,8 @@ function Guide.Text(route, name)
 	for _, l in ipairs(route.legs) do if l.mail then mails = mails + 1 else stops = stops + 1 end end
 	push(out, ('-- %d stops and %d mailboxes from %s, about %d min (Writs and Favors, planned in game)'):format(stops, mails, D.nodes[route.start][1], math.floor(route.total / 60 + 0.5)))
 	local handed = {}
+	local take_, turnin_ = '.accept ', '.turnin '
+	if not ns.Plan.OneTime() then take_, turnin_ = '.daily ', '.dailyturnin ' end
 	for _, l in ipairs(route.legs) do
 		local writIds, quests = {}, {}
 		for _, w in ipairs(l.writs) do writIds[#writIds + 1] = w.writ; quests[#quests + 1] = w.quest end
@@ -109,9 +120,9 @@ function Guide.Text(route, name)
 				push(out, 'step', itemcount({ w.writ }), goto, k == 1 and warn or {},
 					'    .use ' .. w.writ .. " >>|cRXP_WARN_Use the|r [|cRXP_LOOT_Craftsman's Writ: " .. n .. '|r] |cRXP_WARN_to start its quest|r',
 					'    .collect ' .. w.writ .. ',1,' .. w.quest,
-					'    .daily ' .. w.quest .. " >>Accept Craftsman's Writ: " .. n)
+					'    ' .. take_ .. w.quest .. " >>Accept Craftsman's Writ: " .. n)
 				push(out, 'step', itemcount({ w.writ }), goto, '    >>Talk to |cRXP_FRIENDLY_' .. clean(label) .. '|r',
-					'    .dailyturnin ' .. w.quest .. " >>Turn in Craftsman's Writ: " .. n .. (w.n > 1 and (' (' .. w.n .. ')') or ''),
+					'    ' .. turnin_ .. w.quest .. " >>Turn in Craftsman's Writ: " .. n .. (w.n > 1 and (' (' .. w.n .. ')') or ''),
 					'    .target ' .. clean(label))
 				handed[#handed + 1] = w
 			end
@@ -125,24 +136,38 @@ function Guide.Text(route, name)
 					'    .turnin ' .. lq .. ' >>Turn in Shipping Label (2,000 reputation and 50 Favor, once)', '    .target ' .. clean(D.waylaid.handIn.npc))
 			end
 			local labelAfter = l.label and l.label.needsCrate and (l.crates or (l.receipts and l.receiptFill))
+			local hired, deliveries = l.chain and l.chain.hired, l.chain and l.chain.deliveries
+			local function takeStep(c)
+				if c and c.id then push(out, 'step', '    .isQuestAvailable ' .. c.id, goto, '    .accept ' .. c.id .. ' >>' .. chainText(c, true), '    .target ' .. clean(D.waylaid.handIn.npc)) end
+			end
+			local function handStep(c, more)
+				if c and c.id then push(out, 'step', '    .isOnQuest ' .. c.id, goto, '    .turnin ' .. c.id .. ' >>' .. chainText(c) .. (more or ''), '    .target ' .. clean(D.waylaid.handIn.npc)) end
+			end
+			if l.make then push(out, 'step', '    +Make these before you fill your crates: ' .. clean(table.concat(Guide.MakeLines(l.make), ', '))) end
 			if l.label and not labelAfter then labelSteps() end
+			if not labelAfter then takeStep(hired) end
 			if l.crates then
 				fillStep(out, l.crates, goto)
-				if labelAfter then labelSteps() end
+				if labelAfter then labelSteps(); takeStep(hired) end
 				crateSteps(out, l.crates, goto)
+				handStep(hired)
 			end
 			if l.receipts then
 				if l.receiptFill then
 					local groups = Guide.CrateGroups(l.receiptFill)
 					local lines, nFill = Guide.FillLines(l.receiptFill)
-					push(out, 'step', goto, '    +Fill ONLY ' .. (nFill == 1 and 'this 1 crate' or ('these ' .. nFill .. ' crates')) .. (l.label and l.label.needsCrate and nFill == 1 and ', for the Shipping Label: ' or ', for the Favor your receipts cost: ') .. clean(table.concat(lines, '; ')) .. '. Leave your other ' .. l.receipts .. ' crates EMPTY: they get the receipts')
+					push(out, 'step', goto, '    +Fill ONLY ' .. (nFill == 1 and 'this 1 crate' or ('these ' .. nFill .. ' crates')) .. (hired and ', for the quests and your receipts: ' or l.label and l.label.needsCrate and nFill == 1 and ', for the Shipping Label: ' or ', for the Favor your receipts cost: ') .. clean(table.concat(lines, '; ')) .. '. Leave your other ' .. l.receipts .. ' crates EMPTY: they get the receipts')
 					for _, c in ipairs(l.receiptFill) do push(out, '    .use ' .. c.id) end
-					if labelAfter and not l.crates then labelSteps() end
+					if labelAfter and not l.crates then labelSteps(); takeStep(hired) end
 					crateSteps(out, groups, goto)
+					if not l.crates then handStep(hired) end
 				end
 				push(out, 'step', goto, '    >>Buy ' .. l.receipts .. ' Forged Delivery Receipt' .. (l.receipts == 1 and '' or 's') .. ' from the Uncertified Scribe at the camp (15 Favor each). Use one on each empty Waylaid Crate (the Receipt button on the panel), then hand the crates in to |cRXP_FRIENDLY_' .. clean(D.waylaid.handIn.npc) .. '|r: 50 reputation each',
 					'    .target ' .. clean(D.waylaid.handIn.npc))
 			end
+			if hired and not l.crates and not (l.receipts and l.receiptFill) then handStep(hired) end
+			takeStep(deliveries)
+			handStep(deliveries, '. Pick the Sealed Writ you want')
 		end
 	end
 	local back = 0
@@ -199,28 +224,48 @@ function Guide.Steps(route)
 				add({ kind = 'label', map = map, x = x, y = y, npc = label, zone = zone, writ = l.label.item, quest = l.label.quest,
 					text = 'Use your Shipping Label and hand it in to ' .. label .. ' (2,000 reputation and 50 Favor, once)' .. (l.label.needsCrate and '. The first crate you fill gives it' or '') })
 			end
-			local labelAfter = l.label and l.label.needsCrate and l.receipts and l.receiptFill
+			local hired, deliveries = l.chain and l.chain.hired, l.chain and l.chain.deliveries
+			local function chainStep(c, take, detail)
+				if c and c.id then add({ kind = 'chain', map = map, x = x, y = y, npc = label, zone = zone, quest = c.id, take = take, text = chainText(c, take), detail = detail }) end
+			end
+			local made = l.make and ('First make: ' .. table.concat(Guide.MakeLines(l.make), ', ') .. '. ') or ''
+			local fillFirst = l.crates and l.fill
+			local labelAfter = l.label and l.label.needsCrate and ((l.receipts and l.receiptFill) or fillFirst)
+			local offered = 'Take it before you hand in your crates: they count for it from then. Not offered? Next step.'
 			if l.label and not labelAfter then labelStep() end
+			if not labelAfter then chainStep(hired, true, offered) end
 			if l.crates then
 				local ids = {}
 				for _, g in ipairs(l.crates) do ids[#ids + 1] = g.sealed end
+				if fillFirst then
+					local lines, nFill = Guide.FillLines(l.fill)
+					add({ kind = 'fill', map = map, x = x, y = y, npc = label, zone = zone, sealed = ids,
+						text = made .. 'Fill ' .. nFill .. ' crate' .. (nFill == 1 and '' or 's') .. ': ' .. table.concat(lines, '; '),
+						detail = 'Fill, on the panel (or your Writs macro), fills them.' })
+					if labelAfter then labelStep(); chainStep(hired, true, offered) end
+				end
 				add({ kind = 'crates', map = map, x = x, y = y, npc = label, zone = zone, sealed = ids, text = 'Hand in your Sealed crates to ' .. label })
+				chainStep(hired)
 			end
 			if l.receipts and l.receiptFill then
 				local lines, nFill = Guide.FillLines(l.receiptFill)
 				local ids = {}
 				for _, g in ipairs(Guide.CrateGroups(l.receiptFill)) do ids[#ids + 1] = g.sealed end
-				add({ kind = 'fill', map = map, x = x, y = y, npc = label, zone = zone,
-					text = 'Fill ' .. nFill .. ' crate' .. (nFill == 1 and '' or 's') .. ' for Favor: ' .. table.concat(lines, '; '),
+				add({ kind = 'fill', map = map, x = x, y = y, npc = label, zone = zone, sealed = ids,
+					text = made .. 'Fill ' .. nFill .. ' crate' .. (nFill == 1 and '' or 's') .. ' for Favor: ' .. table.concat(lines, '; '),
 					detail = 'Fill, on the panel (or your Writs macro), fills exactly these. Your other ' .. l.receipts .. ' crates stay empty: they get the receipts.' })
-				if labelAfter then labelStep() end
+				if labelAfter and not l.crates then labelStep(); chainStep(hired, true, offered) end
 				add({ kind = 'crates', map = map, x = x, y = y, npc = label, zone = zone, sealed = ids, text = 'Hand in the ' .. nFill .. ' Sealed crate' .. (nFill == 1 and '' or 's') .. ' to ' .. label .. ': the Favor for your receipts' })
+				if not l.crates then chainStep(hired) end
 			end
+			if hired and not l.crates and not (l.receipts and l.receiptFill) then chainStep(hired) end
 			if l.receipts then
 				add({ kind = 'receipts', map = map, x = x, y = y, npc = label, zone = zone, n = l.receipts,
 					text = 'Buy ' .. l.receipts .. ' Forged Delivery Receipt' .. (l.receipts == 1 and '' or 's') .. ' from the Uncertified Scribe (15 Favor each), use one on each empty Waylaid Crate, and hand the crates in to ' .. label,
 					detail = 'Receipt, on the panel (or your Writs macro), puts one on each empty crate. 50 reputation each.' })
 			end
+			chainStep(deliveries, true, 'Not offered? Next step.')
+			chainStep(deliveries, nil, 'Its reward is a Sealed Writ: pick the one you want.')
 		end
 	end
 	return out
