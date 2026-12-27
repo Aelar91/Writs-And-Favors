@@ -80,7 +80,11 @@ local function isDone(s)
 		return true
 	elseif s.kind == 'fill' then
 		if ns.NextFill and ns.NextFill() then s.seen = true; return false end
+		for _, id in ipairs(s.sealed or {}) do if (GetItemCount(id) or 0) > 0 then return true end end
 		return s.seen or false
+	elseif s.kind == 'chain' then
+		if s.handed or questDone(s.quest) then return true end
+		return s.take and C_QuestLog and C_QuestLog.IsOnQuest and C_QuestLog.IsOnQuest(s.quest) or false
 	elseif s.kind == 'receipts' then
 		if (s.turned or 0) < (s.n or 1) then return false end
 		local W = D.waylaid
@@ -414,7 +418,7 @@ local function onQuestEvent(event)
 end
 
 local ev = CreateFrame('Frame')
-for _, e in ipairs({ 'PLAYER_LOGIN', 'QUEST_TURNED_IN', 'BAG_UPDATE_DELAYED', 'ZONE_CHANGED_NEW_AREA', 'ZONE_CHANGED', 'PLAYER_CONTROL_GAINED', 'PLAYER_CONTROL_LOST',
+for _, e in ipairs({ 'PLAYER_LOGIN', 'QUEST_TURNED_IN', 'QUEST_ACCEPTED', 'BAG_UPDATE_DELAYED', 'ZONE_CHANGED_NEW_AREA', 'ZONE_CHANGED', 'PLAYER_CONTROL_GAINED', 'PLAYER_CONTROL_LOST',
 	'PLAYER_TARGET_CHANGED', 'UPDATE_MOUSEOVER_UNIT', 'MAIL_SHOW', 'MAIL_CLOSED', 'MAIL_INBOX_UPDATE', 'GOSSIP_SHOW', 'QUEST_GREETING', 'QUEST_DETAIL', 'QUEST_PROGRESS', 'QUEST_COMPLETE', 'PLAYER_REGEN_ENABLED' }) do
 	pcall(ev.RegisterEvent, ev, e)
 end
@@ -423,7 +427,7 @@ ev:SetScript('OnEvent', function(_, event, arg)
 	if not nav then return end
 	local ok, err = pcall(function()
 		if event == 'QUEST_TURNED_IN' then
-			for _, s in ipairs(nav.steps) do if (s.kind == 'writ' or s.kind == 'label') and s.quest == arg then s.handed = true end end
+			for _, s in ipairs(nav.steps) do if (s.kind == 'writ' or s.kind == 'label' or s.kind == 'chain') and s.quest == arg then s.handed = true end end
 			local s = step()
 			if s and s.kind == 'receipts' and not writQuest[arg] then s.turned = (s.turned or 0) + 1 end
 			log('handed in quest ' .. tostring(arg))

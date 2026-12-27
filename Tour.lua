@@ -6,7 +6,7 @@ ns.Tour = Tour
 
 local STEPS = {
 	{ 'Welcome', "This plans your Craftsman's Writs: which to buy for the least gold, and the quickest route to hand them in. Six short steps show you round." },
-	{ 'What you want', 'Pick the standing to reach and by when. More days means fewer and cheaper writs each day, because a writ can be handed in once a day.', 'goal', 'days' },
+	{ 'What you want', 'Pick the standing to reach. Each writ is once only, and the quests that come after your first crates give far more for less: the plan starts with those.', 'goal' },
 	{ 'Scan', "Scan reads the Auction House's prices for the writs and their items. The plan is then made for you, and made again whenever you change something.", 'scan' },
 	{ 'Buy', 'The list is what to buy. The gold button buys the next line at its live price: one click each. Skip leaves a line out.', 'box', 'buy' },
 	{ 'The way round', 'Once it is bought, Guide me takes you through the hand-ins step by step: a waypoint for each place and the hand-ins done for you. Send to RestedXP opens the same route as a RestedXP guide.', 'guide', 'rxp' },

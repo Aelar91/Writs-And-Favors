@@ -1,4 +1,4 @@
-Writs and Favors 0.24.1
+Writs and Favors 0.25.0
 =======================
 
 Craftsman's Writs and Merchant's Favor, planned in game. It scans the Auction House, picks the writs that reach your
@@ -23,8 +23,8 @@ Works on its own. Better with (all optional):
 Writs
 -----
 1. Open the Auction House. The panel opens beside it (/writs opens it anywhere).
-2. Pick the standing to reach and by when: today, tomorrow, or in more days (until Blizzard makes writs one-time, a writ can be handed in once a day,
-   so more days means fewer and cheaper writs each day). The slider: left for the cheapest writs wherever they
+2. Pick the standing to reach. Each writ is once only; the plan starts with the Shipping Label, "You're Hired!" and
+   "Special Deliveries", which give 9,000 reputation for 4 filled crates and 3 writs. The slider: left for the cheapest writs wherever they
    are, right for writs close together (a shorter run that costs a bit more).
 3. Click Scan. It searches for the writs, then their items, and plans by itself. "Scan again" within 15 minutes only
    refreshes what has gone stale; Shift-click scans everything.

@@ -222,6 +222,11 @@ local function labelNeedsCrate(label, mail)
 	mail = mail or ((State.Char(db) or {}).mail or {})
 	return not ((mail[label.item] or 0) > 0)
 end
+local function chainNeedsCrate()
+	if not Plan.OneTime() or settings().chain == false or State.Chain(db)[1].done then return false end
+	local goal = State.GOALS[settings().goal] or State.GOALS[2]
+	return goal[2] > (State.Rep() or 0)
+end
 local function heldRoute()
 	useFlights()
 	local st = State.Read(db)
@@ -572,7 +577,7 @@ local function build()
 				if failed then return end
 				ui.doPlan()
 				ui.writsStage2(1, { started = GetServerTime and GetServerTime() or time(), full = 0 })
-			end, { quick = quick and mine().mode ~= 'favor', favor = mine().mode == 'favor', receipts = (settings().receipts or 0) > 0 or (settings().favorWant or 0) > 0 or labelNeedsCrate(State.Label()) })
+			end, { quick = quick and mine().mode ~= 'favor', favor = mine().mode == 'favor', receipts = (settings().receipts or 0) > 0 or (settings().favorWant or 0) > 0 or labelNeedsCrate(State.Label()) or chainNeedsCrate() })
 	end)
 	ui.scan:SetPoint('TOPLEFT', PAD, -200)
 	ui.plan = S.Button(f, 'Plan', bw, 28, function() ui.doPlan() end)
@@ -1054,6 +1059,28 @@ local function tooLow()
 	return true
 end
 
+local function handOf(fp)
+	local W, hand = D.waylaid, {}
+	for _, c in ipairs(fp.crates) do hand[#hand + 1] = { kind = c.kind, tier = c.tier, count = c.count } end
+	for kind, tiers in pairs(W.sealed) do
+		for tier, id in pairs(tiers) do if (fp.sealedCount or {})[id] then hand[#hand + 1] = { kind = kind, tier = tier, count = fp.sealedCount[id] } end end
+	end
+	return hand
+end
+local function makeLines(fp)
+	local out, shop = {}, 0
+	if fp and #(fp.vendor or {}) > 0 then
+		local t = {}
+		for _, v in ipairs(fp.vendor) do shop = shop + v.cost; t[#t + 1] = v.units .. ' x ' .. (D.waylaid.names[v.item] or ('item ' .. v.item)) end
+		out[#out + 1] = GOLD .. ('From a trade goods vendor: %s (%s).|r'):format(table.concat(t, ', '), Plan.Money(shop))
+	end
+	if fp and #(fp.make or {}) > 0 then
+		local t = {}
+		for _, m in ipairs(fp.make) do t[#t + 1] = ('%d x %s (%s)'):format(m.n, D.waylaid.names[m.item] or ('item ' .. m.item), m.prof) end
+		out[#out + 1] = GOLD .. ('Make before you fill, cheaper than buying: %s.|r'):format(table.concat(t, ', '))
+	end
+	return out, shop
+end
 local function planNow()
 	local raw = State.Rep()
 	local goal = State.GOALS[settings().goal] or State.GOALS[2]
@@ -1063,21 +1090,10 @@ local function planNow()
 	local oneTime = Plan.OneTime()
 	local days = oneTime and 1 or settings().days
 	local chain = oneTime and State.Chain(db) or nil
-	local sd = chain and chain[2]
-	local sdRep, sdWrits = 0, 0
-	if sd and not sd.done and (sd.onQuest or chain[1].done) then
-		local since, did = db.rules and db.rules.since or 0, 0
-		for _, day in pairs(State.Ever(db)) do if day >= since then did = did + 1 end end
-		sdRep, sdWrits = sd.rep, math.max(0, sd.writs - did)
-		need = need - sdRep
-	end
 	if goal[2] - raw <= 0 then return noPlan(('You are already %s (%s). Pick a higher standing, or No reputation to plan Favor alone.'):format(goal[1], commas(raw)), 'Already at the goal') end
 	if tooLow() then return end
-	if need <= 0 and sdRep > 0 then
-		if sdWrits <= 0 then return noPlan(('Special Deliveries is enough for %s: hand it in to ' .. NPC_AT .. ' (+4,000).'):format(goal[1]), 'Special Deliveries is enough') end
-		need = 1
-	end
-	if need <= 0 then return noPlan(('The Shipping Label alone gets you to %s: %shand it in to ' .. NPC_AT .. ' (+2,000).'):format(goal[1], labelNeedsCrate(label) and 'fill any one Waylaid Crate to get it, then ' or ''), 'Shipping Label is enough') end
+	local function labelAlone(crate) return noPlan(('The Shipping Label alone gets you to %s: %shand it in to ' .. NPC_AT .. ' (+2,000).'):format(goal[1], crate and 'fill any one Waylaid Crate to get it, then ' or ''), 'Shipping Label is enough') end
+	if need <= 0 and not labelNeedsCrate(label) then return labelAlone() end
 	ui.labelFill = nil
 	local unread = useFlights()
 	local s = settings()
@@ -1095,9 +1111,6 @@ local function planNow()
 	if not anyPrice then return noPlan('No prices yet: open the Auction House and click Scan.', 'No prices yet') end
 	local allRows = rows
 	local myLevel = UnitLevel and UnitLevel('player') or 0
-	local toFriendly = math.max(0, State.GOALS[1][2] - raw - labelRep)
-	local levelOut
-	rows, levelOut = Plan.ForWrits({ rows = rows, level = myLevel, start = start, all = s.allZones, toFriendly = toFriendly, target = (s.receipts or 0) > 0 and toFriendly > 0 and toFriendly or need, days = days })
 	local function ladder(id)
 		local x = p[id]
 		if not x then return nil end
@@ -1108,6 +1121,56 @@ local function planNow()
 	ladder, heldOK, tooHigh, tooHighAt = Plan.ForLevel(myLevel, ladder, state.items)
 	label.needsCrate = labelNeedsCrate(label, (state.from or {}).mail) or nil
 	local labelFavor = label.done and 0 or (label.favor or 0)
+	local make = State.Makeable(db)
+	local questRep = labelRep
+	local function writsFor(target)
+		local toF = math.max(0, State.GOALS[1][2] - raw - questRep)
+		local r, out = Plan.ForWrits({ rows = allRows, level = myLevel, start = start, all = s.allZones, toFriendly = toF, target = (s.receipts or 0) > 0 and toF > 0 and math.min(toF, target) or target, days = days })
+		return r, out, toF
+	end
+	local labelN = label.needsCrate and 1 or 0
+	local crateN, hired, sd = labelN, nil, nil
+	local hiredRep, sdRep, sdWrits, chainWhy, cratesFor = 0, 0, 0, nil, nil
+	local trip = Plan.TripCost(start, s.minute / 60, D.dokimi)
+	local useChain = chain and s.chain ~= false and D.dokimi and true or false
+	if crateN > 0 then cratesFor = Plan.LabelCrate(ladder, heldOK, nil, crateN, make) end
+	if need <= 0 and not cratesFor then return labelAlone(true) end
+	if useChain and need > 0 and not chain[1].done then
+		local n = labelN + (chain[1].left or chain[1].crates)
+		local fp = n > 0 and Plan.LabelCrate(ladder, heldOK, nil, n, make) or nil
+		local take = n == 0 or (fp and not fp.short) or false
+		if not take then chainWhy = 'not enough Waylaid Crates up for it' end
+		if take and fp and need <= 600 then
+			local g = Plan.Goal({ rows = (writsFor(need)), need = need, days = days, perSec = s.minute / 60, start = start })
+			if g.got >= need and g.gold + (g.travel or 0) + (cratesFor and cratesFor.cost or 0) <= fp.cost + (label.done and trip or 0) then take = false end
+		end
+		if take then
+			hired, hiredRep, crateN, cratesFor = chain[1], chain[1].rep, n, fp
+			need, questRep = need - hiredRep, questRep + hiredRep
+		end
+	end
+	if useChain and need > 0 and not chain[2].done and (chain[2].onQuest or chain[1].done or hired) then
+		local did, can = 0, 0
+		for _ in pairs(state.done) do did = did + 1 end
+		local left = chain[2].left or math.max(0, chain[2].writs - did)
+		if left > 0 then
+			for _, r in ipairs((writsFor(math.max(need, left * 300)))) do if r.place and not r.done and (r.cost or r.ready) then can = can + 1 end end
+		end
+		if left <= can and need > left * (D.rep.journeyman or 175) then
+			sd, sdRep, sdWrits = chain[2], chain[2].rep, left
+			need = need - sdRep
+		end
+	end
+	need = math.max(0, need)
+	if need == 0 and crateN == 0 and sdWrits == 0 then
+		local t = {}
+		if labelRep > 0 then t[#t + 1] = 'the Shipping Label' end
+		if hired then t[#t + 1] = hired.title end
+		if sd then t[#t + 1] = sd.title end
+		return noPlan(('Nothing to buy: hand in %s to %s and you are %s.'):format(table.concat(t, ', then '), NPC_AT, goal[1]), 'Quests to hand in are enough')
+	end
+	local levelOut, toFriendly
+	rows, levelOut, toFriendly = writsFor(math.max(need, sdWrits * 300))
 	do
 		local function goalOf(n, today)
 			if today and days > 1 then
@@ -1130,7 +1193,8 @@ local function planNow()
 		local rc, why, tries, base
 		ui.tooHigh, ui.tooHighAt = nil, nil
 		local favorWant = s.favorWant or 0
-		if (cap > 0 or favorWant > 0) and need > 0 and D.dokimi then
+		local extra = math.max(0, favorWant - (hired and hired.favor or 0) - (sd and sd.favor or 0))
+		if ((cap > 0 and need > 0) or extra > 0) and D.dokimi then
 			local R = Plan.RECEIPT
 			local favorHeld = (State.Favor(db) or 0) + labelFavor
 			ui.tooHigh, ui.tooHighAt = tooHigh, tooHighAt
@@ -1140,9 +1204,9 @@ local function planNow()
 				for _, o in ipairs(c[5]) do heldSum = heldSum + (state.items[o[1]] or 0) end
 			end
 			for _, t in pairs(D.waylaid.sealed) do for _, id in pairs(t) do heldSum = heldSum + (state.items[id] or 0) * 13 end end
-			local key = table.concat({ need, days, s.minute, cap, math.floor(favorHeld / R.favor), rcHeld, heldSum, toFriendly, db.scanAt or 0, db.favorAt or 0, db.favorFullAt or 0, start, held, doneToday, myLevel, favorWant, tostring(s.allZones), ns.Net and ns.Net.Key() or '' }, ':')
+			local key = table.concat({ need, days, s.minute, cap, math.floor(favorHeld / R.favor), rcHeld, heldSum, toFriendly, db.scanAt or 0, db.favorAt or 0, db.favorFullAt or 0, start, held, doneToday, myLevel, favorWant, tostring(s.allZones), crateN, questRep, sdWrits, tostring(s.craft), ns.Net and ns.Net.Key() or '' }, ':')
 			local kept = ui.rcKept and ui.rcKept.key == key and ui.rcKept.n or nil
-			rc, why, tries, base = Plan.Receipts({ need = need, ladder = ladder, favorHeld = favorHeld, held = heldOK, receiptsHeld = rcHeld, extra = favorWant, max = cap <= 0 and 0 or nil, writsFirst = toFriendly, goalFor = goalFor, trip = Plan.TripCost(start, s.minute / 60, D.dokimi), only = cap >= 100, fixed = kept })
+			rc, why, tries, base = Plan.Receipts({ need = need, ladder = ladder, favorHeld = favorHeld, held = heldOK, receiptsHeld = rcHeld, extra = extra, count = crateN, countCost = cratesFor and cratesFor.cost or 0, make = make, max = cap <= 0 and 0 or nil, writsFirst = toFriendly, goalFor = goalFor, trip = (label.done and not hired and not sd) and trip or 0, only = cap >= 100, fixed = kept })
 			if not kept then ns.Log(('receipts: %d Favor held; tried %s; %s'):format(favorHeld, table.concat((rc and rc.tries) or tries or {}, ', '), rc and ('chose ' .. rc.n) or ('none: ' .. tostring(why)))) end
 			ui.rcKept = { key = key, n = rc and rc.n or 0 }
 			if rc then
@@ -1165,12 +1229,13 @@ local function planNow()
 	end
 	ns.Log(('plan: level %d, %d writs left out for it'):format(myLevel, levelOut or 0))
 	ns.Log(('plan: need %d, %d priced, %d plannable, %d handed in today (%d by the game, %d seen by us), %d picks, today max %d'):format(need, priced, plan.usable, doneToday, state.doneBy.flag, state.doneBy.ours, #plan.picks, plan.today))
-	if plan.usable == 0 and not plan.receipts then
+	if plan.usable == 0 and not plan.receipts and crateN == 0 then
 		if (levelOut or 0) > 0 then return noPlan(('No writ can be planned for level %d: %d are for higher levels or out of reach. Scan again later, or turn off "Only plan writ hand-ins for my level" (All settings).'):format(myLevel, levelOut), 'Nothing for your level', allRows) end
 		return noPlan(('No writ can be planned: %d priced with %d+ up (writ and item), none with a known hand-in. Try Scan again.'):format(priced, s.stock), 'Nothing to plan', rows)
 	end
 	local day = plan.days[1]
-	if not day or (#day.writs == 0 and not plan.receipts) then
+	if not day and crateN > 0 then day = { day = 1, writs = {}, rep = 0, gold = 0 }; plan.days[1] = day end
+	if not day or (#day.writs == 0 and not plan.receipts and crateN == 0) then
 		if plan.today == 0 and oneTime then return noPlan(('Nothing left to plan: all %d writs you could do are done, and each is once only now. Scan again later for writs not up today.'):format(plan.doneToday), 'Every writ done', rows) end
 		if plan.today == 0 then return noPlan(('Nothing to plan today: all %d writs you could do are handed in today. Scan again after the daily reset.'):format(plan.doneToday), 'Nothing to plan today', rows) end
 		return noPlan(('Nothing planned for today (%d writs could be). /writs debug says more.'):format(plan.usable), 'Nothing to plan today', rows)
@@ -1179,22 +1244,25 @@ local function planNow()
 	local stage1 = plan.receipts and plan.receipts.n > 0 and (plan.receipts.favorShort or 0) > 0 and plan.receipts.favorPlan and true or false
 	plan.stage = stage1 and 1 or (plan.receipts and plan.receipts.n > 0 and 2) or nil
 	local labelPlan
-	if label.needsCrate then
-		local fills = plan.receipts and plan.receipts.favorPlan and #plan.receipts.favorPlan.crates > 0
+	if crateN > 0 then
+		local fills = plan.receipts and plan.receipts.favorPlan
 		if not fills then
-			labelPlan = Plan.LabelCrate(ladder, heldOK, plan.receipts and plan.receipts.units)
+			labelPlan = Plan.LabelCrate(ladder, heldOK, plan.receipts and plan.receipts.units, crateN, make)
 			if labelPlan then ui.labelFill = labelPlan.crates end
 		end
 	end
+	local fillPlan = labelPlan or (plan.receipts and plan.receipts.favorPlan) or nil
 	local favorOnlyCrates, favorOnlySlots
-	if labelPlan and not (plan.receipts and plan.receipts.n > 0 and not stage1) then
-		favorOnlyCrates, favorOnlySlots = Guide.CrateGroups(labelPlan.crates), 2
+	local besides = plan.receipts and plan.receipts.n > 0 and not stage1
+	if fillPlan and Guide and Guide.CrateGroups and (not besides or #fillPlan.crates == 0) then
+		local hand = handOf(fillPlan)
+		if #hand > 0 then
+			favorOnlyCrates, favorOnlySlots = Guide.CrateGroups(hand), 0
+			for _, c in ipairs(fillPlan.crates) do favorOnlySlots = favorOnlySlots + math.ceil(c.count / 5) + #(c.bundles or {}) end
+		end
 	end
-	if plan.receipts and (plan.receipts.n == 0 or stage1) and plan.receipts.favorPlan and #plan.receipts.favorPlan.crates > 0 and Guide and Guide.CrateGroups then
-		favorOnlyCrates, favorOnlySlots = Guide.CrateGroups(plan.receipts.favorPlan.crates), 0
-		for _, c in ipairs(plan.receipts.favorPlan.crates) do favorOnlySlots = favorOnlySlots + math.ceil(c.count / 5) + #(c.bundles or {}) end
-	end
-	plan.route = Plan.Route({ writs = day.writs, level = myLevel, start = start, bags = bagCap(), hearth = State.Hearth(), druid = class == 'DRUID', mage = class == 'MAGE', label = not label.done and label or nil, receipts = not stage1 and plan.receipts and plan.receipts.today or nil, receiptFill = not stage1 and plan.receipts and (labelPlan and labelPlan.crates or plan.receipts.favorPlan and plan.receipts.favorPlan.crates) or nil, crates = favorOnlyCrates, crateSlots = favorOnlySlots, receiptsLast = not stage1 and plan.receipts and (plan.receipts.writsFirst or 0) > 0 or nil })
+	local questsHere = (hired or sd) and { hired = hired, deliveries = sd } or nil
+	plan.route = Plan.Route({ writs = day.writs, level = myLevel, start = start, bags = bagCap(), hearth = State.Hearth(), druid = class == 'DRUID', mage = class == 'MAGE', label = not label.done and label or nil, receipts = not stage1 and plan.receipts and plan.receipts.today or nil, receiptFill = besides and fillPlan and fillPlan.crates or nil, chain = questsHere, chainLast = sdWrits > 0 or nil, fill = fillPlan and fillPlan.crates or nil, make = fillPlan and fillPlan.make or nil, crates = favorOnlyCrates, crateSlots = favorOnlySlots, receiptsLast = not stage1 and plan.receipts and (plan.receipts.writsFirst or 0) > 0 or nil })
 	local scope = mine().scope or 'day'
 	plan.shopping = Plan.Shopping(scope == 'all' and plan.days or { day }, p, state.held, state.items)
 	if plan.receipts then
@@ -1222,7 +1290,7 @@ local function planNow()
 					line.cost = Plan.CostOf(p[b.item], line.need)
 					line.each = line.cost and math.floor(line.cost / line.need + 0.5) or nil
 				else
-					plan.shopping[#plan.shopping + 1] = { id = b.item, name = (D.waylaid.names and D.waylaid.names[b.item]) or ('item ' .. b.item), need = b.units, cost = b.cost, each = math.floor(b.cost / b.units + 0.5), repText = 'for the Label' }
+					plan.shopping[#plan.shopping + 1] = { id = b.item, name = (D.waylaid.names and D.waylaid.names[b.item]) or ('item ' .. b.item), need = b.units, cost = b.cost, each = math.floor(b.cost / b.units + 0.5), repText = crateN > labelN and 'for the quests' or 'for the Label' }
 				end
 			end
 		end
@@ -1249,20 +1317,27 @@ local function planNow()
 	local spend, lines = 0, 0
 	for _, e in ipairs(plan.shopping) do spend = spend + (e.cost or 0); lines = lines + 1 end
 	ui.buyHead = ('BUY LIST  %s%d to buy, %s|r'):format(WHITE, lines, Plan.Money(spend))
+	local toMake, vendorCost = makeLines(fillPlan)
+	spend = spend + vendorCost
 	local short = plan.got < need
 	local span = whenText(days)
 	local rc = plan.receipts
 	local nCrates = rc and rc.n or 0
 	local what = {}
 	if nCrates > 0 then what[#what + 1] = nCrates .. (nCrates == 1 and ' crate' or ' crates') end
-	if #day.writs > 0 or nCrates == 0 then what[#what + 1] = #day.writs .. (#day.writs == 1 and ' writ' or ' writs') end
-	local head = table.concat({ nb((days > 1 and 'Today: ' or '') .. table.concat(what, ' + ')), nb('+' .. commas(day.rep) .. ' rep'), nb(Plan.Money(day.gold)), nb(math.floor(plan.route.total / 60 + 0.5) .. ' min') }, DOT)
+	local nFillHere = labelPlan and 0 or nil
+	for _, c in ipairs(labelPlan and labelPlan.crates or {}) do nFillHere = nFillHere + c.count end
+	if labelPlan then nFillHere = nFillHere + (labelPlan.sealedN or 0) end
+	local questsAlone = crateN > 0 and #day.writs == 0 and nCrates == 0
+	if (crateN > labelN or questsAlone) and nFillHere then what[#what + 1] = nFillHere .. (nFillHere == 1 and ' crate to fill' or ' crates to fill') end
+	if #day.writs > 0 or #what == 0 then what[#what + 1] = #day.writs .. (#day.writs == 1 and ' writ' or ' writs') end
+	local head = table.concat({ nb((days > 1 and 'Today: ' or '') .. table.concat(what, ' + ')), nb('+' .. commas(day.rep + ((hired or sd or questsAlone) and labelRep + hiredRep + sdRep or 0)) .. ' rep'), nb(Plan.Money(day.gold)), nb(math.floor(plan.route.total / 60 + 0.5) .. ' min') }, DOT)
 	local favorTail = (rc and (s.favorWant or 0) > 0) and (', with %s Favor'):format(commas(s.favorWant)) or ''
 	local goalLine
 	if short and rc and (s.receipts or 0) >= 100 then
 		goalLine = RED .. ('Crates only: the crates up now give +%s of the %s to %s. Scan again later, or allow writs (the cog).|r'):format(commas(plan.got), commas(need), goal[1])
 	elseif short and oneTime then
-		goalLine = RED .. ('Short of %s: +%s of %s%s. Each writ is once only now, and these are all the writs up for you. Scan again later, or add crates (the cog).|r'):format(goal[1], commas(plan.got), commas(need), labelRep > 0 and ' after the Shipping Label' or '')
+		goalLine = RED .. ('Short of %s: +%s of %s%s. Each writ is once only now, and these are all the writs up for you. Scan again later, or add crates (the cog).|r'):format(goal[1], commas(plan.got), commas(need), (hired or sd) and ' after the quests' or labelRep > 0 and ' after the Shipping Label' or '')
 	elseif short then
 		goalLine = RED .. ('Short of %s %s: +%s of %s%s. A writ is once a day: about %s days.|r'):format(goal[1], span, commas(plan.got), commas(need), labelRep > 0 and ' after the Shipping Label' or '', tostring(plan.daysNeeded or '?'))
 	elseif days > 1 then
@@ -1271,22 +1346,29 @@ local function planNow()
 		goalLine = GREEN .. ('Reaches %s today%s.|r'):format(goal[1], favorTail)
 	end
 	local todo, more = {}, {}
-	if label.needsCrate and not (plan.receipts and plan.receipts.favorPlan and #plan.receipts.favorPlan.crates > 0) then
-		todo[#todo + 1] = GOLD .. ('Fill 1 Waylaid Crate%s: it gives the Shipping Label (+2,000 rep, +50 Favor).|r'):format(labelPlan and ' (Fill)' or ' (none priced: Scan)')
+	if label.needsCrate and not fillPlan then
+		todo[#todo + 1] = GOLD .. 'Fill 1 Waylaid Crate (none priced: Scan): it gives the Shipping Label (+2,000 rep, +50 Favor).|r'
+	elseif label.needsCrate and not hired and labelPlan then
+		todo[#todo + 1] = GOLD .. 'Fill 1 Waylaid Crate (Fill): it gives the Shipping Label (+2,000 rep, +50 Favor).|r'
 	end
+	if hired or sd then
+		local t = {}
+		if labelRep > 0 then t[#t + 1] = 'Shipping Label +2,000' .. (label.needsCrate and ' (the first crate you fill gives it)' or '') end
+		if hired then t[#t + 1] = ("You're Hired! +3,000 (%s)"):format(crateN > labelN and ((hired.onQuest and '' or 'take it, then ') .. 'hand in ' .. (crateN - labelN) .. ' crates') or 'ready to hand in') end
+		if sd then t[#t + 1] = ('Special Deliveries +4,000 (%s)'):format(sdWrits > 0 and ('after ' .. sdWrits .. ' of these writs') or 'your writs count already') end
+		todo[#todo + 1] = GOLD .. ('Quests at %s, in this order: %s.|r'):format(NPC_AT, table.concat(t, '; '))
+	end
+	if labelPlan and labelPlan.short then todo[#todo + 1] = RED .. ('Only %d of the %d crates for them can be had now: scan again later.|r'):format(nFillHere or 0, crateN) end
+	for _, l in ipairs(toMake) do todo[#todo + 1] = l end
 	for _, l in ipairs(warnLines(day.writs, myLevel)) do todo[#todo + 1] = l end
-	if chain and label.done then
-		local nx = chain.next
-		if nx and nx.key == 'hired' then
-			todo[#todo + 1] = GOLD .. ("You're Hired!: hand in 3 more stocked Waylaid Crates to %s for +3,000 rep, 25 Favor and a Sealed Journeyman Writ (not in this plan: Favor mode fills crates).|r"):format(NPC_AT)
-		elseif nx and nx.key == 'deliveries' then
-			todo[#todo + 1] = GOLD .. (sdRep > 0 and ('Special Deliveries: +4,000 rep in this plan%s; hand it in to %s.|r'):format(sdWrits > 0 and (' once ' .. sdWrits .. ' more writs are done') or '', NPC_AT)
-				or ('Special Deliveries: take it from %s (3 writs: +4,000 rep, 30 Favor, a Sealed Writ).|r'):format(NPC_AT))
-		end
+	if chain and not hired and not chain[1].done and need > 0 then
+		if s.chain == false then more[#more + 1] = "You're Hired! and Special Deliveries are off (All settings): not counted."
+		elseif chainWhy then todo[#todo + 1] = GOLD .. ("You're Hired! (3 crates: +3,000 rep) is not in this plan: %s. Scan again later.|r"):format(chainWhy) end
 	end
 	if unread > 0 and myLevel > 0 and myLevel < 60 then
 		todo[#todo + 1] = MUTED .. 'Open a flight master\'s map on each continent so the route uses only the flights you have.|r'
 	end
+	if plan.usable == 0 and short then todo[#todo + 1] = RED .. ('No writ can be planned: %d priced with %d+ up (writ and item).|r'):format(priced, s.stock) end
 	if (levelOut or 0) > 0 then more[#more + 1] = { 'Left out for your level or reach', levelOut .. ' writs' } end
 	more[#more + 1] = { 'From', D.nodes[start][1] }
 	more[#more + 1] = { 'Flights', Plan.Money(plan.route.fares) }
@@ -1297,6 +1379,7 @@ local function planNow()
 			back = back + rc.n * Plan.RECEIPT.back
 			if rc.favorPlan then back = back + (rc.favorPlan.back or 0) end
 		end
+		if labelPlan then back = back + (labelPlan.back or 0) end
 		plan.payNow, plan.payBack = spend, back
 	end
 	if days > 1 then
@@ -1305,10 +1388,36 @@ local function planNow()
 		more[#more + 1] = { 'Writ hand-ins in all', tostring(buys) }
 	end
 	if doneToday > 0 then more[#more + 1] = { oneTime and 'Writs done already (once each)' or 'Handed in today already', tostring(doneToday) } end
-	if sdRep > 0 then more[#more + 1] = { 'Special Deliveries', '+4,000 (counted)' } end
+	if hired then more[#more + 1] = { "You're Hired!", '+3,000 and 25 Favor (counted)' } end
+	if sd then more[#more + 1] = { 'Special Deliveries', '+4,000 and 30 Favor (counted)' } end
 	if plan.receiptWhy and (s.receipts or 0) > 0 then todo[#todo + 1] = GOLD .. 'No receipt crates in this plan: ' .. plan.receiptWhy .. '.|r' end
 	if (ui.tooHigh or 0) > 0 then more[#more + 1] = ('%d of your crates need level %d: left out.'):format(ui.tooHigh, ui.tooHighAt or 0) end
 	ui.receiptFill, ui.receiptN, ui.takeOut = nil, nil, nil
+	do
+		local want, isCrateId = {}, {}
+		for _, c in ipairs(D.waylaid.crates) do isCrateId[c[1]] = true end
+		for _, u in ipairs(rc and not stage1 and rc.units or {}) do if u.held and u.id then want[u.id] = (want[u.id] or 0) + 1 end end
+		for _, u in ipairs(fillPlan and fillPlan.used or {}) do want[u.item] = (want[u.item] or 0) + u.n end
+		for id, n in pairs(fillPlan and fillPlan.sealedCount or {}) do want[id], isCrateId[id] = (want[id] or 0) + n, true end
+		local from = state.from or {}
+		local out = { mail = { 0, 0 }, bank = { 0, 0 } }
+		for id, n in pairs(want) do
+			local left = n - ((from.bags or {})[id] or 0)
+			for _, src in ipairs({ 'mail', 'bank' }) do
+				local take = math.max(0, math.min(left, (from[src] or {})[id] or 0))
+				if take > 0 then local o = out[src]; o[isCrateId[id] and 1 or 2] = o[isCrateId[id] and 1 or 2] + take; left = left - take end
+			end
+		end
+		local parts = {}
+		for _, src in ipairs({ 'mail', 'bank' }) do
+			local o, t = out[src], {}
+			if o[1] > 0 then t[#t + 1] = o[1] .. (o[1] == 1 and ' crate' or ' crates') end
+			if o[2] > 0 then t[#t + 1] = o[2] .. ' items to fill them' end
+			if #t > 0 then parts[#parts + 1] = table.concat(t, ' and ') .. ' from the ' .. src end
+		end
+		ui.takeOut = #parts > 0 and ('take ' .. table.concat(parts, ', ')) or nil
+		if ui.takeOut then todo[#todo + 1] = GOLD .. 'First ' .. ui.takeOut .. '.|r' end
+	end
 	if rc then
 		ui.receiptFill, ui.receiptN = rc.favorPlan and rc.favorPlan.crates or nil, not stage1 and rc.n or 0
 		if rc.n > 0 then more[#more + 1] = { 'Receipts', ('%d, %s Favor'):format(rc.n, commas(rc.favor)) } end
@@ -1320,36 +1429,6 @@ local function planNow()
 			if mineC > 0 then got[#got + 1] = mineC .. ' crates' end
 			if (rc.receiptsHeld or 0) > 0 then got[#got + 1] = math.min(rc.receiptsHeld, rc.n) .. ' receipts' end
 			if #got > 0 then more[#more + 1] = { 'Yours already', table.concat(got, ', ') } end
-		end
-		do
-			local want, isCrateId = {}, {}
-			for _, c in ipairs(D.waylaid.crates) do isCrateId[c[1]] = true end
-			for _, u in ipairs(stage1 and {} or rc.units) do if u.held and u.id then want[u.id] = (want[u.id] or 0) + 1 end end
-			if rc.favorPlan then
-				for _, c in ipairs(rc.favorPlan.crates or {}) do
-					want[c.id] = (want[c.id] or 0) + c.count
-					for _, b in ipairs(c.bundles or {}) do want[b.item] = (want[b.item] or 0) + (b.n or 0) * (b.count or 0) end
-				end
-				for _, b in ipairs(rc.favorPlan.buy or {}) do if want[b.item] then want[b.item] = want[b.item] - (b.units or 0) end end
-			end
-			local from = state.from or {}
-			local out = { mail = { 0, 0 }, bank = { 0, 0 } }
-			for id, n in pairs(want) do
-				local left = n - ((from.bags or {})[id] or 0)
-				for _, src in ipairs({ 'mail', 'bank' }) do
-					local take = math.max(0, math.min(left, (from[src] or {})[id] or 0))
-					if take > 0 then local o = out[src]; o[isCrateId[id] and 1 or 2] = o[isCrateId[id] and 1 or 2] + take; left = left - take end
-				end
-			end
-			local parts = {}
-			for _, src in ipairs({ 'mail', 'bank' }) do
-				local o, t = out[src], {}
-				if o[1] > 0 then t[#t + 1] = o[1] .. (o[1] == 1 and ' crate' or ' crates') end
-				if o[2] > 0 then t[#t + 1] = o[2] .. ' items to fill them' end
-				if #t > 0 then parts[#parts + 1] = table.concat(t, ' and ') .. ' from the ' .. src end
-			end
-			ui.takeOut = #parts > 0 and ('take ' .. table.concat(parts, ', ')) or nil
-			if ui.takeOut then todo[#todo + 1] = GOLD .. 'First ' .. ui.takeOut .. '.|r' end
 		end
 		if rc.favorShort > 0 then
 			local fill = 0
@@ -1396,7 +1475,7 @@ local function planNow()
 	})
 	local t = ui.trackFor()
 	t.planWrits, t.planRep = #day.writs, day.rep
-	refresh(('Planned: %d writs, %d purchases'):format(#day.writs, #plan.shopping))
+	refresh(('Planned: %d writs, %s%d purchases'):format(#day.writs, (nFillHere or 0) > 0 and (nFillHere .. ' crates, ') or '', #plan.shopping))
 end
 
 local function doPlan()
@@ -1439,7 +1518,21 @@ local function favorNow(noBuy)
 	for id, v in pairs(db.prices or {}) do p[id] = v end
 	local st = State.Read(db)
 	local lad, heldOK = Plan.ForLevel(UnitLevel and UnitLevel('player') or 0, ladderOf(p), st.items)
-	local fp = Plan.Favor({ need = need, ladder = lad, held = heldOK })
+	local make = State.Makeable(db)
+	local fp = Plan.Favor({ need = need, ladder = lad, held = heldOK, make = make })
+	local hired, hiredN = nil, 0
+	if Plan.OneTime() and s.chain ~= false and not FAVOR_ONLY then
+		local h = State.Chain(db)[1]
+		if not h.done then
+			local n = (labelNeedsCrate(lbl, (st.from or {}).mail) and 1 or 0) + (h.left or h.crates)
+			local f2 = Plan.Favor({ need = math.max(0, want - favorHeldNow - bonus - h.favor), count = n, ladder = lad, held = heldOK, make = make })
+			if not f2.short and (fp.short or f2.worth <= fp.worth) then
+				fp, hired, hiredN = f2, h, h.left or h.crates
+				need = math.max(0, want - favorHeldNow - bonus - h.favor)
+			end
+		end
+	end
+	local gives = fp.got + (hired and hired.favor or 0)
 	ns.Log(('favor: want %d = %d held + %d Shipping Label + %d from crates (planned +%d, %d of it from Sealed crates held)'):format(want, favorHeldNow, bonus, need, fp.got, fp.sealed or 0))
 	if #fp.crates == 0 and fp.sealed == 0 then
 		return noPlan('No Waylaid Crates priced yet: open the Auction House and click Scan crates (live prices for every crate and bundle).', 'No crate prices yet')
@@ -1484,14 +1577,18 @@ local function favorNow(noBuy)
 		if #fp.used > 3 then names[#names + 1] = (#fp.used - 3) .. ' more' end
 		sum = sum .. ('\n%sUses what you have: %s (worth %s on the AH)|r'):format(MUTED, table.concat(names, ', '), Plan.Money(worth))
 	end
-	if favorHeldNow > 0 or bonus > 0 then
+	if favorHeldNow > 0 or bonus > 0 or hired then
 		local parts = { commas(fp.got) .. ' from crates' }
 		if favorHeldNow > 0 then parts[#parts + 1] = commas(favorHeldNow) .. ' you hold' end
 		if bonus > 0 then parts[#parts + 1] = bonus .. ' from the Shipping Label' end
-		sum = sum .. ('\n%s= %s Favor: %s|r'):format(MUTED, commas(fp.got + favorHeldNow + bonus), table.concat(parts, ' + '))
+		if hired then parts[#parts + 1] = hired.favor .. " from You're Hired!" end
+		sum = sum .. ('\n%s= %s Favor: %s|r'):format(MUTED, commas(gives + favorHeldNow + bonus), table.concat(parts, ' + '))
 	end
+	local toMake, vendorCost = makeLines(fp)
+	for _, l in ipairs(toMake) do sum = sum .. '\n' .. l end
+	if hired then sum = sum .. ("\n%sYou're Hired!: take it from %s before you hand in %s. +25 Favor and +3,000 rep, once.|r"):format(GOLD, NPC_AT, hiredN > 0 and ('these crates (' .. hiredN .. ' count for it)') or 'more') end
 	ui.summary:SetText(('%s%d crate%s for +%s Merchant\'s Favor|r%s\nCost to buy: %s%s|r\nBack from hand-ins: %s%s|r\n%s%s|r%s')
-		:format(WHITE, crates, crates == 1 and '' or 's', commas(fp.got), sum, GOLD, Plan.Money(spend), GREEN, Plan.Money(fp.back),
+		:format(WHITE, crates, crates == 1 and '' or 's', commas(fp.got), sum, GOLD, Plan.Money(spend + vendorCost), GREEN, Plan.Money(fp.back),
 			MUTED, age and ('Prices: ' .. age .. ' min old') or 'Prices: no crate scan yet (Scan crates)',
 			fp.short and ('\n' .. RED .. ('Only %s Favor of crates up now (of %s).'):format(commas(fp.got), commas(need)) .. '|r') or '') .. (bonus > 0 and ('\n' .. GOLD .. ('+%d from the Shipping Label: the first crate you fill gives it, hand it in too.|r'):format(bonus)) or '') .. (function()
 				local fh = Plan.FillHeld(lad, heldOK)
@@ -1675,7 +1772,7 @@ local function debugDump()
 	do
 		local r, why = State.Rules(db)
 		local ch = State.Chain(db)
-		say(("writ rules %s (%s), since writ day %s; You're Hired! %s %s, Special Deliveries %s %s"):format(r, why, (db.rules and db.rules.since) or '-', ch[1].id or 'quest id not seen', ch[1].done and "done" or "not done", ch[2].id or 'quest id not seen', ch[2].done and "done" or "not done"))
+		say(("writ rules %s (%s), since writ day %s; You're Hired! %s %s, Special Deliveries %s %s"):format(r, why, State.Since(db), ch[1].id or 'quest id not seen', ch[1].done and "done" or "not done", ch[2].id or 'quest id not seen', ch[2].done and "done" or "not done"))
 	end
 	local _, class = UnitClass('player')
 	local start, hearth = State.Start(), State.Hearth()
@@ -2009,11 +2106,24 @@ stampWatch:RegisterEvent('PLAYER_ENTERING_WORLD')
 stampWatch:SetScript('OnEvent', function() pcall(watchStamps) end)
 local RECEIPT_QUEST = 93862
 HANDIN[RECEIPT_QUEST] = true
+local function chainQuest(q, title)
+	if FAVOR_ONLY or not Plan.OneTime() or not db or settings().chain == false then return nil end
+	for _, c in ipairs(State.Chain(db)) do
+		if not c.done and (c.id == q or (title and title:lower() == c.title:lower())) then return c end
+	end
+end
+local waitTold
+local function labelFirst()
+	if FAVOR_ONLY or not db or settings().chain == false or not Plan.OneTime() then return false end
+	local lb = State.Label()
+	if lb.done or not (lb.held or lb.onQuest) or State.Chain(db)[1].done then return false end
+	return true, lb
+end
 local function canHandIn(q)
 	if not HANDIN[q] then return false end
 	if q == RECEIPT_QUEST then return not tried[q] end
 	local item = SEALED_OF[q]
-	if item then return (GetItemCount_(item) or 0) > 0 end
+	if item then return (GetItemCount_(item) or 0) > 0 and not labelFirst() end
 	local lb = State.Label()
 	return lb.quest == q and not lb.done and (lb.held or lb.onQuest) or false
 end
@@ -2048,12 +2158,31 @@ qf:SetScript('OnEvent', function(_, event)
 		ns.Log(('hand-in window: %s quest %s, %s active, %s available, %d Sealed held'):format(event, tostring(GetQuestID and GetQuestID() or '-'), tostring(act), tostring(av), sealed))
 	end
 	local ok, err = pcall(function()
+		if event == 'GOSSIP_SHOW' or event == 'QUEST_GREETING' then
+			local wait, lb = labelFirst()
+			if wait and lb.held and not lb.onQuest and not waitTold then
+				waitTold = true
+				print('|cffffc840Writs and Favors|r: use your Shipping Label before your crates go in: handed in first, it opens "You\'re Hired!", and your crates then count for 3,000 reputation. (Hold Shift to hand them in yourself.)')
+			end
+		end
 		if event == 'GOSSIP_SHOW' and C_GossipInfo then
+			local act, av = C_GossipInfo.GetActiveQuests() or {}, C_GossipInfo.GetAvailableQuests() or {}
+			local lq = State.Label().quest
+			for _, q in ipairs(act) do if q.questID == lq and canHandIn(lq) and q.isComplete ~= false then return C_GossipInfo.SelectActiveQuest(lq) end end
+			for _, q in ipairs(act) do if q.isComplete and chainQuest(q.questID, q.title) and not tried[q.questID] then return C_GossipInfo.SelectActiveQuest(q.questID) end end
+			for _, q in ipairs(av) do if chainQuest(q.questID, q.title) and not tried[q.questID] then return C_GossipInfo.SelectAvailableQuest(q.questID) end end
 			for _, q in ipairs(C_GossipInfo.GetActiveQuests() or {}) do
 				if canHandIn(q.questID) and q.isComplete ~= false then return C_GossipInfo.SelectActiveQuest(q.questID) end
 			end
 			for _, q in ipairs(C_GossipInfo.GetAvailableQuests() or {}) do
 				if canHandIn(q.questID) then return C_GossipInfo.SelectAvailableQuest(q.questID) end
+			end
+			if not FAVOR_ONLY and State.Label().done and settings().chain ~= false and Plan.OneTime() and not qf.toldHired then
+				local h = State.Chain(db)[1]
+				if not h.done and not h.onQuest then
+					qf.toldHired = true
+					print(('|cffffc840Writs and Favors|r: %s is not offering "You\'re Hired!", which your plan may count on. Some players report the same. If it stays so, turn the two quests off in /writs options and plan again.'):format(D.waylaid.handIn.npc))
+				end
 			end
 			do
 				local ids = {}
@@ -2063,6 +2192,20 @@ qf:SetScript('OnEvent', function(_, event)
 			end
 			lookAgain(3)
 		elseif event == 'QUEST_GREETING' then
+			local lq = State.Label().quest
+			for i = 1, GetNumActiveQuests() do
+				local id = GetActiveQuestID and GetActiveQuestID(i)
+				if id == lq and canHandIn(id) then return SelectActiveQuest(i) end
+			end
+			for i = 1, GetNumActiveQuests() do
+				local id = GetActiveQuestID and GetActiveQuestID(i)
+				local c = id and chainQuest(id)
+				if c and c.left == 0 and not tried[id] then return SelectActiveQuest(i) end
+			end
+			for i = 1, GetNumAvailableQuests() do
+				local id = select(5, GetAvailableQuestInfo(i))
+				if id and chainQuest(id) and not tried[id] then return SelectAvailableQuest(i) end
+			end
 			for i = 1, GetNumActiveQuests() do
 				local id = GetActiveQuestID and GetActiveQuestID(i)
 				if id and canHandIn(id) then return SelectActiveQuest(i) end
@@ -2072,7 +2215,7 @@ qf:SetScript('OnEvent', function(_, event)
 				if id and canHandIn(id) then return SelectAvailableQuest(i) end
 			end
 			tried[RECEIPT_QUEST] = true
-		elseif HANDIN[GetQuestID() or 0] then
+		elseif HANDIN[GetQuestID() or 0] or chainQuest(GetQuestID() or 0, GetTitleText and GetTitleText()) then
 			if event == 'QUEST_DETAIL' then AcceptQuest()
 			elseif event == 'QUEST_PROGRESS' then
 				if IsQuestCompletable() then CompleteQuest()
@@ -2096,6 +2239,8 @@ qf:SetScript('OnEvent', function(_, event)
 						local function more()
 							for q in pairs(SEALED_OF) do if canHandIn(q) then return true end end
 							if canHandIn(RECEIPT_QUEST) then return true end
+							if labelFirst() and State.Label().onQuest then return true end
+							for _, c in ipairs(chainQuest and settings().chain ~= false and State.Chain(db) or {}) do if c.onQuest and c.left == 0 then return true end end
 							return false
 						end
 						if more() then ns.Macro.TalkOn(more) end
@@ -2236,7 +2381,6 @@ local function slash(arg)
 		db.rules = db.rules or {}
 		if r == 'daily' or r == 'onetime' then db.rules.force = r
 		elseif r == 'auto' then db.rules.force = nil end
-		if db.rules.force == 'onetime' or db.rules.seen == 'onetime' then db.rules.since = db.rules.since or State.WritDay() end
 		local now, why = State.Rules(db)
 		DEFAULT_CHAT_FRAME:AddMessage(('|cff33ccffWrits:|r Writ rules: %s (%s). /writs rules daily, onetime or auto.'):format(now == 'onetime' and 'one-time, 175 / 225 / 300 rep' or 'daily, 75 / 125 / 200 rep', why))
 		if ui and ui.doPlan and plan then ui.doPlan() elseif ui then refresh() end

@@ -156,6 +156,19 @@ function queueFavor()
 		local pc = db.prices[c[1]]
 		if pc and pc.at == started and (pc.up or 0) > 0 then for _, o in ipairs(c[5]) do needed[o[1]] = true end end
 	end
+	local make = ns.State.Makeable(db)
+	local function reagents(id)
+		for _, r in ipairs(make and make[id] or {}) do
+			for _, x in ipairs(r[5]) do
+				if not (W.vendor and W.vendor[x[1]]) and not needed[x[1]] then needed[x[1]] = true; reagents(x[1]) end
+			end
+		end
+	end
+	if make then
+		local from = {}
+		for id in pairs(needed) do from[#from + 1] = id end
+		for _, id in ipairs(from) do reagents(id) end
+	end
 	local herbWant, anyHerb = {}, false
 	for _, id in ipairs(W.herbs) do herbWant[id] = true; if needed[id] then anyHerb = true end end
 	if anyHerb then q[#q + 1] = { class = { classID = 7, subClassID = 9 }, want = herbWant, herbs = true, at = started, label = 'herbs' } end

@@ -17,7 +17,10 @@ end
 local TRUE = {
 	favor = { gathered = { apprentice = 5, journeyman = 10, expert = 15, artisan = 20 }, crafted = { apprentice = 10, journeyman = 20, expert = 30, artisan = 40 } },
 	moneyPerFavor = 50,
-	rep = { journeyman = 75, expert = 125, artisan = 200 },
+	rep = { journeyman = 175, expert = 225, artisan = 300 },
+	-- the quests after the Shipping Label (Blizzard's notes of 2026-12-08)
+	hired = { Horde = 100361, Alliance = 100360, crates = 3, rep = 3000, favor = 25 },
+	deliveries = { Horde = 100363, Alliance = 100362, writs = 3, rep = 4000, favor = 30 },
 }
 
 -- the market ------------------------------------------------------------------------------------------
@@ -135,9 +138,12 @@ local function takeMail(world)
 	world.Fire('BAG_UPDATE_DELAYED'); world.Run(2)
 end
 
--- an NPC who takes Sealed crates; answers the addon's quest clicks as the game does
+-- An NPC who takes Sealed crates; answers the addon's quest clicks as the game does. "You're Hired!" is offered once the
+-- Shipping Label is in and counts the crates handed in from then; "Special Deliveries" once that's done, and counts the
+-- writs done already. world.noChain: neither is offered (players have reported it).
 local function talkTo(world, npcId, offers)
 	local P, D = world.P, world.ns.D
+	local H, S = TRUE.hired[D.side], TRUE.deliveries[D.side]
 	world.npc = 'Hand-in NPC'
 	local guid = 'Creature-0-1-2-3-' .. npcId .. '-0000'
 	local oldGUID = world.env.UnitGUID
@@ -145,33 +151,89 @@ local function talkTo(world, npcId, offers)
 	local questItem = {}
 	for kind, tiers in pairs(D.waylaid.quests) do for tier, q in pairs(tiers) do questItem[q] = { item = D.waylaid.sealed[kind][tier], kind = kind, tier = tier } end end
 	local got = { favor = 0, money = 0, n = 0 }
+	-- the player uses the label in the bags: its quest is taken
+	if (P.bags[D.label.item] or 0) > 0 and not P.quests[D.label.quest] then P.bags[D.label.item] = nil; P.onQuest[D.label.quest] = true end
+	local function writsDone() local n = 0; for _, w in ipairs(D.writs) do if P.quests[w[2]] then n = n + 1 end end return n end
+	local function complete(q)
+		if q == H then return (P.hiredCrates or 0) >= TRUE.hired.crates end
+		if q == S then return writsDone() >= TRUE.deliveries.writs end
+		return true
+	end
+	P.objectives = setmetatable({}, { __index = function(_, q)
+		if q == H then local n = math.min(TRUE.hired.crates, P.hiredCrates or 0); return { { numFulfilled = n, numRequired = TRUE.hired.crates, finished = n >= TRUE.hired.crates } } end
+		if q == S then local n = math.min(TRUE.deliveries.writs, writsDone()); return { { numFulfilled = n, numRequired = TRUE.deliveries.writs, finished = n >= TRUE.deliveries.writs } } end
+	end })
+	world.env.C_GossipInfo.GetActiveQuests = function()
+		local out = {}
+		for _, q in ipairs({ D.label.quest, H, S }) do if P.onQuest[q] then out[#out + 1] = { questID = q, isComplete = complete(q) } end end
+		return out
+	end
 	world.env.C_GossipInfo.GetAvailableQuests = function()
 		local out = {}
 		for q, x in pairs(questItem) do if (P.bags[x.item] or 0) > 0 then out[#out + 1] = { questID = q } end end
 		table.sort(out, function(a, b) return a.questID < b.questID end)
+		if not world.noChain then
+			if P.quests[D.label.quest] and not P.quests[H] and not P.onQuest[H] then out[#out + 1] = { questID = H } end
+			if P.quests[H] and not P.quests[S] and not P.onQuest[S] then out[#out + 1] = { questID = S } end
+		end
 		return out
 	end
-	world.env.C_GossipInfo.SelectAvailableQuest = function(q) world.questID = q; world.env.GossipFrame._shown = false; world.env.C_Timer.After(0.1, function() world.Fire('QUEST_DETAIL') end) end
-	world.env.AcceptQuest = function() world.env.C_Timer.After(0.1, function() world.Fire('QUEST_PROGRESS') end) end
+	local function pick(event) return function(q) world.questID = q; world.env.GossipFrame._shown = false; world.env.C_Timer.After(0.1, function() world.Fire(event) end) end end
+	world.env.C_GossipInfo.SelectAvailableQuest = pick('QUEST_DETAIL')
+	world.env.C_GossipInfo.SelectActiveQuest = pick('QUEST_PROGRESS')
+	world.env.AcceptQuest = function()
+		local q = world.questID
+		if q == H or q == S then
+			P.onQuest[q] = true; P.taken = P.taken or {}; P.taken[q] = P.cratesIn or 0
+			return world.env.C_Timer.After(0.1, function() world.Fire('QUEST_ACCEPTED', q) end)
+		end
+		world.env.C_Timer.After(0.1, function() world.Fire('QUEST_PROGRESS') end)
+	end
+	world.env.IsQuestCompletable = function() return complete(world.questID) end
 	world.env.CompleteQuest = function() world.env.C_Timer.After(0.1, function() world.Fire('QUEST_COMPLETE') end) end
+	world.env.GetNumQuestChoices = function() return world.questID == S and 3 or 0 end
+	local function reward(q, rep, favor)
+		P.onQuest[q], P.quests[q] = nil, true
+		P.rep, P.favor = P.rep + rep, P.favor + favor
+		world.env.C_Timer.After(0.05, function() world.Fire('QUEST_TURNED_IN', q, 0, 0); world.Fire('CURRENCY_DISPLAY_UPDATE') end)
+	end
 	world.env.GetQuestReward = function()
-		local x = questItem[world.questID]
+		local q = world.questID
+		if P.onQuest[q] and complete(q) then
+			if q == D.label.quest then return reward(q, 2000, 50) end
+			if q == H then return reward(q, TRUE.hired.rep, TRUE.hired.favor) end
+			if q == S then world.choseForPlayer = true; return end
+		end
+		local x = questItem[q]
 		if x and (P.bags[x.item] or 0) > 0 then
 			P.bags[x.item] = P.bags[x.item] - 1
+			P.cratesIn = (P.cratesIn or 0) + 1
+			if P.onQuest[H] then P.hiredCrates = (P.hiredCrates or 0) + 1 end
 			local f = TRUE.favor[x.kind][x.tier]
 			local m = f * TRUE.moneyPerFavor
 			P.favor, P.money = P.favor + f, P.money + m
 			got.favor, got.money, got.n = got.favor + f, got.money + m, got.n + 1
-			local q = world.questID
 			world.env.C_Timer.After(0.05, function() world.Fire('QUEST_TURNED_IN', q, 0, m); world.Fire('CURRENCY_DISPLAY_UPDATE'); world.Fire('BAG_UPDATE_DELAYED') end)
 		end
 	end
 	for _ = 1, (offers or 500) do
-		if #world.env.C_GossipInfo.GetAvailableQuests() == 0 then break end
+		local todo = #world.env.C_GossipInfo.GetAvailableQuests()
+		for _, a in ipairs(world.env.C_GossipInfo.GetActiveQuests()) do if a.isComplete then todo = todo + 1 end end
+		if todo == 0 then break end
 		world.env.GossipFrame._shown = true
+		local mark = P.rep + P.favor * 1e6 + (P.onQuest[H] and 1 or 0) * 0.5 + (P.onQuest[S] and 1 or 0) * 0.25
 		world.Fire('GOSSIP_SHOW')
 		world.Run(3)
+		-- the player picks the Special Deliveries' writ: a choice is never made for them
+		if world.questID == S and P.onQuest[S] and complete(S) then reward(S, TRUE.deliveries.rep, TRUE.deliveries.favor); world.Run(1) end
+		if mark == P.rep + P.favor * 1e6 + (P.onQuest[H] and 1 or 0) * 0.5 + (P.onQuest[S] and 1 or 0) * 0.25 then
+			-- (nothing came of it: once more would be the same)
+			got.stuck = true
+			break
+		end
 	end
+	world.env.C_GossipInfo.GetActiveQuests = function() return {} end
+	world.env.C_GossipInfo.GetAvailableQuests = function() return {} end
 	world.env.GossipFrame._shown = false
 	world.Fire('GOSSIP_CLOSED')
 	world.env.UnitGUID = oldGUID
@@ -245,12 +307,15 @@ local function walkGuide(world, problems)
 			at(world, s.map, s.x, s.y)
 			if (P.bags[D.label.item] or 0) < 1 and not P.labelGiven then fillAll(world) end
 			if (P.bags[D.label.item] or 0) < 1 and not P.onQuest[D.label.quest] then problems[#problems + 1] = ('guide step %d: the Shipping Label is not in the bags'):format(i) end
-			P.bags[D.label.item] = nil; P.quests[D.label.quest] = true; P.rep = P.rep + 2000; P.favor = P.favor + 50
-			world.Fire('QUEST_TURNED_IN', D.label.quest, 0, 0)
+			talkTo(world, D.waylaid.handIn.id)
+			if not P.quests[D.label.quest] then problems[#problems + 1] = ('guide step %d: the Shipping Label was not handed in'):format(i) end
 		elseif s.kind == 'fill' then
 			at(world, s.map, s.x, s.y); fillAll(world)
 		elseif s.kind == 'crates' then
 			at(world, s.map, s.x, s.y); talkTo(world, D.waylaid.handIn.id)
+		elseif s.kind == 'chain' then
+			at(world, s.map, s.x, s.y); talkTo(world, D.waylaid.handIn.id)
+			if not world.noChain and not P.quests[s.quest] and not (s.take and P.onQuest[s.quest]) then problems[#problems + 1] = ('guide step %d: %s, and it was not'):format(i, s.text) end
 		elseif s.kind == 'receipts' then
 			at(world, s.map, s.x, s.y); s.turned = s.n
 			for _, c in ipairs(D.waylaid.crates) do P.bags[c[1]] = nil end
@@ -439,6 +504,8 @@ local function writsRun(cfg)
 		if cfg.favorWant then u.favorBox:SetText(tostring(cfg.favorWant)); world.fireScript(u.favorBox, 'OnEditFocusLost') end
 		if cfg.stockSetting then s.stock = cfg.stockSetting end
 		if cfg.allZones then s.allZones = true end
+		if cfg.chain == false then s.chain = false end
+		world.noChain = cfg.noChain
 		u.scan:Click()
 		world.Run(240)
 		local plan = planOf(world)
@@ -451,6 +518,7 @@ local function writsRun(cfg)
 			return report(name, world, p)
 		end
 		if not (plan and plan.route) then p[#p + 1] = 'no plan: ' .. summary:gsub('\n', ' / '); return report(name, world, p) end
+		if cfg.expectText and not summary:find(cfg.expectText, 1, true) then p[#p + 1] = 'expected "' .. cfg.expectText .. '" in: ' .. summary:gsub('\n', ' / ') end
 		local day = plan.days[1]
 		local level = P.level
 		levelRules(world, day.writs, level, cfg.allZones, p, 'plan')
@@ -467,15 +535,17 @@ local function writsRun(cfg)
 		-- RestedXP: the same route as a guide, sent before the walk empties the plan
 		world.env.RXPGuides = { RegisterGuide = function(text) world.rxp = text end }
 		u.rxp:Click(); world.Run(1)
-		if plan.route and #day.writs > 0 then
+		if plan.route and #plan.route.legs > 0 then
 			if not world.rxp then p[#p + 1] = 'Send to RestedXP made no guide: ' .. strip(u.status and u.status:GetText() or '') else textCheck(world, world.rxp, 'RestedXP guide', p) end
 		end
-		if plan.route and #day.writs > 0 then
+		if plan.route and #plan.route.legs > 0 then
 			u.guide:Click()
 			world.Run(1)
 			local repBefore = P.rep
 			local steps, handed, n = walkGuide(world, p)
 			print(('     guide: %d steps walked, %d writs handed in, rep %d -> %d'):format(steps, handed, repBefore, P.rep))
+			-- what the plan promised is what the character ends with (no receipts: their hand-ins aren't played)
+			if not world.noChain and not plan.receipts and plan.got >= plan.need and P.rep < world.ns.State.GOALS[s.goal][2] then p[#p + 1] = ('the plan reaches %d, the guide ended at %d'):format(world.ns.State.GOALS[s.goal][2], P.rep) end
 			if handed ~= #day.writs then p[#p + 1] = ('handed in %d of %d writs'):format(handed, #day.writs) end
 		end
 		if cfg.after then cfg.after(world, plan, p) end
@@ -502,13 +572,32 @@ for _, side in ipairs(SIDES) do
 	writsRun({ name = side .. ' 60: receipts on', faction = side, level = 60, node = cap, goal = 2, receipts = 50 })
 	writsRun({ name = side .. ' 60: receipts only', faction = side, level = 60, node = cap, goal = 2, receipts = 100, rep = 3500 })
 	writsRun({ name = side .. ' 60: Honored with 300 Favor too', faction = side, level = 60, node = cap, goal = 2, favorWant = 300 })
-	writsRun({ name = side .. ' 60: thin market, stock 5', faction = side, level = 60, node = cap, goal = 2, market = { thin = true }, expectNoPlan = true, expectText = '5+ up' })
+	writsRun({ name = side .. ' 60: thin market, stock 5', faction = side, level = 60, node = cap, goal = 2, market = { thin = true }, chain = false, label = 'done', expectNoPlan = true, expectText = '5+ up' })
+	writsRun({ name = side .. ' 60: thin market, the label only', faction = side, level = 60, node = cap, goal = 2, market = { thin = true }, chain = false, expectText = '5+ up' })
+	writsRun({ name = side .. ' 60: thin market, the quests only', faction = side, level = 60, node = cap, goal = 2, market = { thin = true }, expectText = '5+ up' })
 	writsRun({ name = side .. ' 60: thin market, stock 0', faction = side, level = 60, node = cap, goal = 2, market = { thin = true }, stockSetting = 0 })
+	writsRun({ name = side .. ' 60: the quests off, every rep from writs', faction = side, level = 60, node = cap, goal = 2, chain = false, expectReach = true })
+	writsRun({ name = side .. ' 60: Exalted, label done', faction = side, level = 60, node = cap, goal = 4, label = 'done', expectReach = false })
+	-- part of the way through the quests already
+	writsRun({ name = side .. ' 60: the label in the bags', faction = side, level = 60, node = cap, goal = 2, expectText = "You're Hired! +3,000 (take it, then hand in 3 crates)",
+		held = function(world) world.P.bags[world.ns.D.label.item] = 1; world.P.labelGiven = true end })
+	writsRun({ name = side .. " 60: on You're Hired!, one crate in", faction = side, level = 60, node = cap, goal = 2, rep = 2000, label = 'done', expectText = 'hand in 2 crates',
+		held = function(world)
+			local q = TRUE.hired[side]
+			world.P.onQuest[q], world.P.hiredCrates = true, 1
+			world.P.objectives = { [q] = { { numFulfilled = 1, numRequired = 3, finished = false } } }
+		end })
+	writsRun({ name = side .. ' 60: Special Deliveries ready to hand in', faction = side, level = 60, node = cap, goal = 2, rep = 5900, label = 'done', expectNoPlan = true, expectText = 'hand in Special Deliveries',
+		held = function(world)
+			world.P.quests[TRUE.hired[side]], world.P.onQuest[TRUE.deliveries[side]] = true, true
+			world.P.objectives = { [TRUE.deliveries[side]] = { { numFulfilled = 3, numRequired = 3, finished = true } } }
+		end })
+	writsRun({ name = side .. ' 60: the quests never offered', faction = side, level = 60, node = cap, goal = 2, noChain = true })
 	writsRun({ name = side .. ' 60: German client', faction = side, level = 60, node = cap, goal = 1, locale = 'deDE' })
 	writsRun({ name = side .. ' 60: label done', faction = side, level = 60, node = cap, goal = 2, label = 'done' })
 	writsRun({ name = side .. ' 5: too low', faction = side, level = 5, node = cap, goal = 1, expectNoPlan = true, expectText = 'level' })
 	writsRun({ name = side .. ' 60: already Exalted', faction = side, level = 60, node = cap, goal = 4, rep = 42000, expectNoPlan = true, expectText = 'already' })
-	writsRun({ name = side .. ' 60: no writs up', faction = side, level = 60, node = cap, goal = 2, market = { noWrits = true }, expectNoPlan = true })
+	writsRun({ name = side .. ' 60: no writs up', faction = side, level = 60, node = cap, goal = 2, market = { noWrits = true }, chain = false, expectNoPlan = true })
 end
 -- one-time writs (0.24.0): every third writ already done for good; never planned again, no Expert below 20 or
 -- Artisan below 35, one day whatever the days setting, the new reputation
@@ -555,6 +644,7 @@ local function favorRun(cfg)
 		local D, Plan, P, p = world.ns.D, world.ns.Plan, world.P, {}
 		stock(world, cfg.seed or 4, cfg.market)
 		if cfg.held then cfg.held(world) end
+		world.noChain = cfg.noChain
 		openMailAndBank(world)
 		world.OpenAH()
 		world.Slash('/favor')
@@ -588,6 +678,24 @@ local function favorRun(cfg)
 		print(('     bought %d of %d lines in %d clicks (%d red), spent %s; plan net cost %s'):format(done, total, clicks, red, Plan.Money(world.AH.spent or 0), Plan.Money(fp.cost)))
 		if done < total then p[#p + 1] = ('only %d of %d lines bought'):format(done, total) end
 		takeMail(world)
+		-- what the plan has you make: the vendor's things bought, then each made from what's in the bags
+		for _, v in ipairs(fp.vendor or {}) do P.bags[v.item] = (P.bags[v.item] or 0) + v.units end
+		local makes = Plan.Makeable(world.ns.State.Crafts()) or {}
+		for _, m in ipairs(fp.make or {}) do
+			local left = m.n
+			for _, r in ipairs(makes[m.item] or {}) do
+				while left > 0 do
+					local can = true
+					for _, x in ipairs(r[5]) do if (P.bags[x[1]] or 0) < x[2] then can = false end end
+					if not can then break end
+					for _, x in ipairs(r[5]) do P.bags[x[1]] = P.bags[x[1]] - x[2] end
+					P.bags[m.item], left = (P.bags[m.item] or 0) + r[4], left - r[4]
+				end
+			end
+			if left > 0 then p[#p + 1] = ('not enough bought to make %d x %s'):format(m.n, D.waylaid.names[m.item]) end
+		end
+		if cfg.expectMake and #(fp.make or {}) == 0 then p[#p + 1] = 'nothing made, though it would be cheaper' end
+		if #(fp.make or {}) > 0 and not summary:find('Make before you fill', 1, true) then p[#p + 1] = 'the plan has things made but does not say so' end
 		local filled, why = fillAll(world)
 		if why then p[#p + 1] = why end
 		if filled ~= crates then p[#p + 1] = ('filled %d crates, the plan has %d'):format(filled, crates) end
@@ -598,7 +706,8 @@ local function favorRun(cfg)
 		print(('     filled %d, handed in %d: +%d Favor (plan +%d), back %s (plan %s); Favor %d -> %d, wanted %d'):format(filled, got.n, got.favor, fp.got, Plan.Money(got.money), Plan.Money(promisedBack), favorBefore, P.favor, cfg.want))
 		if got.money ~= promisedBack then p[#p + 1] = ('hand-ins paid %s, the plan said %s'):format(Plan.Money(got.money), Plan.Money(promisedBack)) end
 		local labelFavor = (not P.quests[D.label.quest]) and 50 or 0
-		if P.favor + labelFavor < cfg.want and not fp.short then p[#p + 1] = ('ended with %d Favor (+%d from the label to come), wanted %d'):format(P.favor, labelFavor, cfg.want) end
+		if labelFavor > 0 then p[#p + 1] = 'the Shipping Label was not handed in' end
+		if P.favor + (cfg.shortBy or 0) < cfg.want and not fp.short then p[#p + 1] = ('ended with %d Favor, wanted %d'):format(P.favor, cfg.want) end
 		local tl = world.ns.UI and u.frame:IsShown() and strip(world.env.WritsAndFavorsDB and '' or '')
 		if cfg.after then cfg.after(world, fp, p) end
 		report(cfg.name, world, p)
@@ -617,6 +726,16 @@ for _, side in ipairs(SIDES) do
 		held = function(world) world.P.bags[248686] = 3; world.P.bags[2453] = 30 end })
 	favorRun({ name = side .. ' favor: 300, Sealed crates already held', faction = side, level = 60, node = cap, want = 300, label = 'done',
 		held = function(world) world.P.bags[248766] = 4; world.P.bags[248772] = 2 end })
+	favorRun({ name = side .. ' favor: 600 with four professions', faction = side, level = 60, node = cap, want = 600, label = 'done', expectMake = true,
+		skills = { { 'Mining', 300 }, { 'Engineering', 300 }, { 'Leatherworking', 300 }, { 'Tailoring', 300 } },
+		held = function(world)
+			-- (what's made from is cheap here, what's made is not)
+			local W, made = world.ns.D.waylaid, {}
+			for _, r in ipairs(W.recipes) do made[r[1]] = true end
+			for _, r in ipairs(W.recipes) do for _, x in ipairs(r[5]) do if not W.vendor[x[1]] and not made[x[1]] and not world.AH.listings[x[1]] then world.AH.List(x[1], 6, 2000, 'commodity') end end end
+			for id in pairs(made) do for _, l in ipairs(world.AH.listings[id] or {}) do l.price = (l.price or 100) * 20 end end
+		end })
+	favorRun({ name = side .. ' favor: 100, the quests never offered', faction = side, level = 60, node = cap, want = 100, noChain = true, shortBy = 25 })
 	favorRun({ name = side .. ' favor: German client', faction = side, level = 60, node = cap, want = 200, label = 'done', locale = 'deDE' })
 	favorRun({ name = side .. ' favor: no crates up', faction = side, level = 60, node = cap, want = 200, label = 'done', market = { noCrates = true }, expectNoPlan = true })
 end

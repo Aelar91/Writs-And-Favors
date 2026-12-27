@@ -2,13 +2,14 @@
 
 # Writs and Favors
 
-A World of Warcraft: Forever addon. **Writs and Favors** works out your Craftsman's Writs and Merchant's Favor for you, in game. Tell it the standing you want and by when. It scans the Auction House, picks the writs that get you there for the least gold (or the least time), buys them with a click each, and gives you the route to hand them in.
+A World of Warcraft: Forever addon. **Writs and Favors** works out your Craftsman's Writs and Merchant's Favor for you, in game. Tell it the standing you want. It scans the Auction House, picks the writs that get you there for the least gold (or the least time), buys them with a click each, and gives you the route to hand them in.
 
 **Horde and Alliance.** Each side has its own routes, reputation and crate hand-in: Durotar Supply and Logistics and Dokimi in the Crossroads for the Horde; the Azeroth Commerce Authority and Marcy Baker at Three Corners in Redridge Mountains for the Alliance. The Alliance side is new and hasn't been played yet, so please report anything odd.
 
 ## Craftsman's Writs
 
-- **Plans to your goal.** Pick the standing to reach and by when: today, tomorrow or in more days. The plan shows how many writs, the reputation, the gold and the minutes.
+- **Plans to your goal.** Pick the standing to reach. The plan shows how many writs, the reputation, the gold and the minutes. It uses the rules since December 2026: each writ once, for 175, 225 or 300 reputation.
+- **The big quests first.** The Shipping Label, "You're Hired!" and "Special Deliveries" give 9,000 reputation for 4 filled crates and 3 writs. The plan buys for them, and does them in the order that counts.
 - **Forged Delivery Receipts.** Turn them on in the cog's menu and the plan uses empty Waylaid Crates (50 reputation each, 15 Favor a receipt) in place of writs where that costs less, in two steps: first the Favor, then the crates. New and off by default.
 - **For your level.** Below 45 it takes you to Friendly by the quickest hand-ins near home, and says so when one is in a zone well above your level. The Shipping Label's crate, its 2,000 reputation and its 50 Favor are part of the plan.
 - **Cheapest or quickest.** One slider goes from the cheapest writs wherever they hand in, to writs close together for a shorter run.
@@ -22,7 +23,8 @@ A World of Warcraft: Forever addon. **Writs and Favors** works out your Craftsma
 
 ## Merchant's Favor
 
-- Finds the cheapest Waylaid Crates to fill for the Favor you want, and shows what the hand-ins pay back.
+- Finds the cheapest Waylaid Crates to fill for the Favor you want, without buying past it, and shows what the hand-ins pay back.
+- **Make it yourself.** With Mining, Engineering, Leatherworking or Tailoring, it buys ore, cloth or leather instead of the finished goods where that is cheaper, and says what to make.
 - Buys the crates and what goes in them, then fills a crate each click.
 - Hands in your Sealed crates when you talk to Dokimi (Horde) or Marcy Baker (Alliance). Hold Shift to talk normally.
 - **Recipes and rewards.** Tick the recipes you want (your professions, less the ones you know) and the Favor you need is worked out for you.
@@ -45,7 +47,7 @@ A World of Warcraft: Forever addon. **Writs and Favors** works out your Craftsma
 ## Getting started
 
 1. Open the Auction House and click **Writs and Favors** at its top left. The panel opens beside it (`/writs` opens it anywhere).
-2. Pick the standing to reach and by when, then click **Scan**.
+2. Pick the standing to reach, then click **Scan**.
 3. Click the buy button once for each line of the buy list.
 4. Click **Guide me** to be taken round the hand-ins, or **Send to RestedXP** for the same route as a RestedXP guide.
 
@@ -65,6 +67,7 @@ For Merchant's Favor, type the Favor you want in the **Favor** box. Pick **No re
 | `/writs options` | Opens the addon's page in the game's options (Esc, Options, AddOns) |
 | `/writs held` | Shows what it counts as held |
 | `/writs scale 1.2` | Sets the panel's size |
+| `/writs rules` | Shows the writ rules in use; `/writs rules daily` plans with the old daily ones |
 | `/writs reset` | Puts the panel back beside the Auction House |
 | `/writs minimap` | Shows or hides the minimap button |
 | `/writs tooltip` | Turns the addon's lines on item tooltips off or on (`/writs tooltip on`, `/writs tooltip off`) |

@@ -372,6 +372,7 @@ function W.New(cfg)
 		IsOnQuest = function(q) return P.onQuest[q] and true or false end,
 		GetNextWaypoint = function() return nil end,
 		GetQuestsOnMap = function() return {} end,
+		GetQuestObjectives = function(q) return P.objectives and P.objectives[q] end,
 	}
 	env.IsQuestFlaggedCompleted = env.C_QuestLog.IsQuestFlaggedCompleted
 	env.GetQuestID = function() return world.questID or 0 end
@@ -455,8 +456,9 @@ function W.New(cfg)
 	env.GetMerchantItemInfo, env.GetMerchantItemLink, env.GetMerchantItemID = function() end, function() end, function() end
 	env.GetMerchantItemCostInfo, env.GetMerchantItemCostItem = function() return 0 end, function() end
 	env.C_MerchantFrame = { GetItemInfo = function() end }
-	env.GetNumSkillLines = function() return 0 end
-	env.GetSkillLineInfo = function() end
+	-- (cfg.skills = { { 'Mining', 300 }, ... })
+	env.GetNumSkillLines = function() return #(cfg.skills or {}) end
+	env.GetSkillLineInfo = function(i) local s = (cfg.skills or {})[i]; if s then return s[1], false, false, s[2] end end
 	env.GetProfessions = function() end
 	env.GetProfessionInfo = function() end
 

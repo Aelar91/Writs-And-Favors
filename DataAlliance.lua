@@ -2,7 +2,7 @@
 local _, ns = ...
 local D = {}
 ns.DA = D
-D.built = "2026-12-09"
+D.built = "2026-12-27"
 D.side = "Alliance"
 D.faction = 2586 -- Azeroth Commerce Authority
 D.factionName = "Azeroth Commerce Authority"
@@ -433,27 +433,64 @@ D.waylaid = {
     { 248712, "artisan", "crafted", "Ingots", { { 11371, 2 }, { 6037, 10 }, { 12359, 20 } } },
     { 248713, "artisan", "crafted", "Parts", { { 15994, 5 }, { 18631, 5 }, { 16000, 2 } } },
   },
-  names = {[248682]="Waylaid Crate: Apprentice Herbs",[2447]="Peacebloom",[765]="Silverleaf",[2449]="Earthroot",[785]="Mageroyal",[2450]="Briarthorn",[248683]="Waylaid Crate: Apprentice Ore",[2770]="Copper Ore",[2771]="Tin Ore",[248684]="Waylaid Crate: Apprentice Textiles",[2589]="Linen Cloth",[2318]="Light Leather",[248685]="Waylaid Crate: Apprentice Curiosities",[10940]="Strange Dust",[10939]="Greater Magic Essence",[10978]="Small Glimmering Shard",[11084]="Large Glimmering Shard",[248686]="Waylaid Crate: Journeyman Herbs",[3820]="Stranglekelp",[2453]="Bruiseweed",[3355]="Wild Steelbloom",[3369]="Grave Moss",[3356]="Kingsblood",[248687]="Waylaid Crate: Journeyman Ore",[2775]="Silver Ore",[2772]="Iron Ore",[248688]="Waylaid Crate: Journeyman Textiles",[2592]="Wool Cloth",[4306]="Silk Cloth",[2319]="Medium Leather",[248689]="Waylaid Crate: Journeyman Curiosities",[11083]="Soul Dust",[11082]="Greater Astral Essence",[11138]="Small Glowing Shard",[11139]="Large Glowing Shard",[248690]="Waylaid Crate: Earthly Expert Herbs",[3357]="Liferoot",[3818]="Fadeleaf",[3821]="Goldthorn",[3358]="Khadgar's Whisker",[248691]="Waylaid Crate: Flowering Expert Herbs",[3819]="Wintersbite",[4625]="Firebloom",[8831]="Purple Lotus",[8836]="Arthas' Tears",[248692]="Waylaid Crate: Expert Ore",[2776]="Gold Ore",[3858]="Mithril Ore",[248693]="Waylaid Crate: Expert Textiles",[4338]="Mageweave Cloth",[4234]="Heavy Leather",[248694]="Waylaid Crate: Expert Curiosities",[11137]="Vision Dust",[11135]="Greater Mystic Essence",[11177]="Small Radiant Shard",[11178]="Large Radiant Shard",[248695]="Waylaid Crate: Earthly Artisan Herbs",[13464]="Golden Sansam",[8838]="Sungrass",[8839]="Blindweed",[8845]="Ghost Mushroom",[8846]="Gromsblood",[248696]="Waylaid Crate: Flowering Artisan Herbs",[13463]="Dreamfoil",[13465]="Mountain Silversage",[13466]="Plaguebloom",[13467]="Icecap",[248697]="Waylaid Crate: Artisan Ore",[7911]="Truesilver Ore",[10620]="Thorium Ore",[11370]="Dark Iron Ore",[248698]="Waylaid Crate: Artisan Textiles",[14047]="Runecloth",[4304]="Thick Leather",[8170]="Rugged Leather",[248699]="Waylaid Crate: Artisan Curiosities",[11176]="Dream Dust",[11175]="Greater Nether Essence",[14343]="Small Brilliant Shard",[14344]="Large Brilliant Shard",[248702]="Waylaid Crate: Apprentice Fabrics",[4231]="Cured Light Hide",[2996]="Bolt of Linen Cloth",[248703]="Waylaid Crate: Apprentice Ingots",[2840]="Copper Bar",[3576]="Tin Bar",[2841]="Bronze Bar",[248704]="Waylaid Crate: Apprentice Parts",[4359]="Handful of Copper Bolts",[4361]="Copper Tube",[4363]="Copper Modulator",[248705]="Waylaid Crate: Journeyman Fabrics",[2997]="Bolt of Woolen Cloth",[4305]="Bolt of Silk Cloth",[4233]="Cured Medium Hide",[248706]="Waylaid Crate: Journeyman Ingots",[2842]="Silver Bar",[3575]="Iron Bar",[248707]="Waylaid Crate: Journeyman Parts",[4371]="Bronze Tube",[4375]="Whirring Bronze Gizmo",[4382]="Bronze Framework",[10558]="Gold Power Core",[248708]="Waylaid Crate: Expert Fabrics",[4339]="Bolt of Mageweave",[4236]="Cured Heavy Hide",[248709]="Waylaid Crate: Expert Ingots",[3860]="Mithril Bar",[3859]="Steel Bar",[3577]="Gold Bar",[248710]="Waylaid Crate: Expert Parts",[4387]="Iron Strut",[10559]="Mithril Tube",[10560]="Unstable Trigger",[10561]="Mithril Casing",[248711]="Waylaid Crate: Artisan Fabrics",[14048]="Bolt of Runecloth",[8172]="Cured Thick Hide",[248712]="Waylaid Crate: Artisan Ingots",[11371]="Dark Iron Bar",[6037]="Truesilver Bar",[12359]="Thorium Bar",[248713]="Waylaid Crate: Artisan Parts",[15994]="Thorium Widget",[18631]="Truesilver Transformer",[16000]="Thorium Tube",[248765]="Item 248765",[248766]="Item 248766",[248767]="Item 248767",[248768]="Item 248768",[248770]="Item 248770",[248771]="Item 248771",[248772]="Item 248772",[248773]="Item 248773"},
-  stack = {[248682]=5,[2447]=20,[765]=20,[2449]=20,[785]=20,[2450]=20,[248683]=5,[2770]=20,[2771]=20,[248684]=5,[2589]=20,[2318]=20,[248685]=5,[10940]=20,[10939]=20,[10978]=20,[11084]=20,[248686]=5,[3820]=20,[2453]=20,[3355]=20,[3369]=20,[3356]=20,[248687]=5,[2775]=20,[2772]=20,[248688]=5,[2592]=20,[4306]=20,[2319]=20,[248689]=5,[11083]=20,[11082]=20,[11138]=20,[11139]=20,[248690]=5,[3357]=20,[3818]=20,[3821]=20,[3358]=20,[248691]=5,[3819]=20,[4625]=20,[8831]=20,[8836]=20,[248692]=5,[2776]=20,[3858]=20,[248693]=5,[4338]=20,[4234]=20,[248694]=5,[11137]=20,[11135]=20,[11177]=20,[11178]=20,[248695]=5,[13464]=20,[8838]=20,[8839]=20,[8845]=20,[8846]=20,[248696]=5,[13463]=20,[13465]=20,[13466]=20,[13467]=20,[248697]=5,[7911]=20,[10620]=20,[11370]=20,[248698]=5,[14047]=20,[4304]=20,[8170]=20,[248699]=5,[11176]=20,[11175]=20,[14343]=20,[14344]=20,[248702]=5,[4231]=20,[2996]=20,[248703]=5,[2840]=20,[3576]=20,[2841]=20,[248704]=5,[4359]=20,[4361]=20,[4363]=20,[248705]=5,[2997]=20,[4305]=20,[4233]=20,[248706]=5,[2842]=20,[3575]=20,[248707]=5,[4371]=20,[4375]=20,[4382]=20,[10558]=20,[248708]=5,[4339]=20,[4236]=20,[248709]=5,[3860]=20,[3859]=20,[3577]=20,[248710]=5,[4387]=20,[10559]=20,[10560]=20,[10561]=20,[248711]=5,[14048]=20,[8172]=20,[248712]=5,[11371]=20,[6037]=20,[12359]=20,[248713]=5,[15994]=20,[18631]=20,[16000]=20,[248765]=1,[248766]=1,[248767]=1,[248768]=1,[248770]=1,[248771]=1,[248772]=1,[248773]=1},
+  names = {[248682]="Waylaid Crate: Apprentice Herbs",[2447]="Peacebloom",[765]="Silverleaf",[2449]="Earthroot",[785]="Mageroyal",[2450]="Briarthorn",[248683]="Waylaid Crate: Apprentice Ore",[2770]="Copper Ore",[2771]="Tin Ore",[248684]="Waylaid Crate: Apprentice Textiles",[2589]="Linen Cloth",[2318]="Light Leather",[248685]="Waylaid Crate: Apprentice Curiosities",[10940]="Strange Dust",[10939]="Greater Magic Essence",[10978]="Small Glimmering Shard",[11084]="Large Glimmering Shard",[248686]="Waylaid Crate: Journeyman Herbs",[3820]="Stranglekelp",[2453]="Bruiseweed",[3355]="Wild Steelbloom",[3369]="Grave Moss",[3356]="Kingsblood",[248687]="Waylaid Crate: Journeyman Ore",[2775]="Silver Ore",[2772]="Iron Ore",[248688]="Waylaid Crate: Journeyman Textiles",[2592]="Wool Cloth",[4306]="Silk Cloth",[2319]="Medium Leather",[248689]="Waylaid Crate: Journeyman Curiosities",[11083]="Soul Dust",[11082]="Greater Astral Essence",[11138]="Small Glowing Shard",[11139]="Large Glowing Shard",[248690]="Waylaid Crate: Earthly Expert Herbs",[3357]="Liferoot",[3818]="Fadeleaf",[3821]="Goldthorn",[3358]="Khadgar's Whisker",[248691]="Waylaid Crate: Flowering Expert Herbs",[3819]="Wintersbite",[4625]="Firebloom",[8831]="Purple Lotus",[8836]="Arthas' Tears",[248692]="Waylaid Crate: Expert Ore",[2776]="Gold Ore",[3858]="Mithril Ore",[248693]="Waylaid Crate: Expert Textiles",[4338]="Mageweave Cloth",[4234]="Heavy Leather",[248694]="Waylaid Crate: Expert Curiosities",[11137]="Vision Dust",[11135]="Greater Mystic Essence",[11177]="Small Radiant Shard",[11178]="Large Radiant Shard",[248695]="Waylaid Crate: Earthly Artisan Herbs",[13464]="Golden Sansam",[8838]="Sungrass",[8839]="Blindweed",[8845]="Ghost Mushroom",[8846]="Gromsblood",[248696]="Waylaid Crate: Flowering Artisan Herbs",[13463]="Dreamfoil",[13465]="Mountain Silversage",[13466]="Plaguebloom",[13467]="Icecap",[248697]="Waylaid Crate: Artisan Ore",[7911]="Truesilver Ore",[10620]="Thorium Ore",[11370]="Dark Iron Ore",[248698]="Waylaid Crate: Artisan Textiles",[14047]="Runecloth",[4304]="Thick Leather",[8170]="Rugged Leather",[248699]="Waylaid Crate: Artisan Curiosities",[11176]="Dream Dust",[11175]="Greater Nether Essence",[14343]="Small Brilliant Shard",[14344]="Large Brilliant Shard",[248702]="Waylaid Crate: Apprentice Fabrics",[4231]="Cured Light Hide",[2996]="Bolt of Linen Cloth",[248703]="Waylaid Crate: Apprentice Ingots",[2840]="Copper Bar",[3576]="Tin Bar",[2841]="Bronze Bar",[248704]="Waylaid Crate: Apprentice Parts",[4359]="Handful of Copper Bolts",[4361]="Copper Tube",[4363]="Copper Modulator",[248705]="Waylaid Crate: Journeyman Fabrics",[2997]="Bolt of Woolen Cloth",[4305]="Bolt of Silk Cloth",[4233]="Cured Medium Hide",[248706]="Waylaid Crate: Journeyman Ingots",[2842]="Silver Bar",[3575]="Iron Bar",[248707]="Waylaid Crate: Journeyman Parts",[4371]="Bronze Tube",[4375]="Whirring Bronze Gizmo",[4382]="Bronze Framework",[10558]="Gold Power Core",[248708]="Waylaid Crate: Expert Fabrics",[4339]="Bolt of Mageweave",[4236]="Cured Heavy Hide",[248709]="Waylaid Crate: Expert Ingots",[3860]="Mithril Bar",[3859]="Steel Bar",[3577]="Gold Bar",[248710]="Waylaid Crate: Expert Parts",[4387]="Iron Strut",[10559]="Mithril Tube",[10560]="Unstable Trigger",[10561]="Mithril Casing",[248711]="Waylaid Crate: Artisan Fabrics",[14048]="Bolt of Runecloth",[8172]="Cured Thick Hide",[248712]="Waylaid Crate: Artisan Ingots",[11371]="Dark Iron Bar",[6037]="Truesilver Bar",[12359]="Thorium Bar",[248713]="Waylaid Crate: Artisan Parts",[15994]="Thorium Widget",[18631]="Truesilver Transformer",[16000]="Thorium Tube",[248765]="Item 248765",[248766]="Item 248766",[248767]="Item 248767",[248768]="Item 248768",[248770]="Item 248770",[248771]="Item 248771",[248772]="Item 248772",[248773]="Item 248773",[783]="Light Hide",[4289]="Salt",[2880]="Weak Flux",[4232]="Medium Hide",[4235]="Heavy Hide",[3857]="Coal",[10505]="Solid Blasting Powder",[7912]="Solid Stone",[8169]="Thick Hide",[8150]="Deeprock Salt"},
+  stack = {[248682]=5,[2447]=20,[765]=20,[2449]=20,[785]=20,[2450]=20,[248683]=5,[2770]=20,[2771]=20,[248684]=5,[2589]=20,[2318]=20,[248685]=5,[10940]=20,[10939]=20,[10978]=20,[11084]=20,[248686]=5,[3820]=20,[2453]=20,[3355]=20,[3369]=20,[3356]=20,[248687]=5,[2775]=20,[2772]=20,[248688]=5,[2592]=20,[4306]=20,[2319]=20,[248689]=5,[11083]=20,[11082]=20,[11138]=20,[11139]=20,[248690]=5,[3357]=20,[3818]=20,[3821]=20,[3358]=20,[248691]=5,[3819]=20,[4625]=20,[8831]=20,[8836]=20,[248692]=5,[2776]=20,[3858]=20,[248693]=5,[4338]=20,[4234]=20,[248694]=5,[11137]=20,[11135]=20,[11177]=20,[11178]=20,[248695]=5,[13464]=20,[8838]=20,[8839]=20,[8845]=20,[8846]=20,[248696]=5,[13463]=20,[13465]=20,[13466]=20,[13467]=20,[248697]=5,[7911]=20,[10620]=20,[11370]=20,[248698]=5,[14047]=20,[4304]=20,[8170]=20,[248699]=5,[11176]=20,[11175]=20,[14343]=20,[14344]=20,[248702]=5,[4231]=20,[2996]=20,[248703]=5,[2840]=20,[3576]=20,[2841]=20,[248704]=5,[4359]=20,[4361]=20,[4363]=20,[248705]=5,[2997]=20,[4305]=20,[4233]=20,[248706]=5,[2842]=20,[3575]=20,[248707]=5,[4371]=20,[4375]=20,[4382]=20,[10558]=20,[248708]=5,[4339]=20,[4236]=20,[248709]=5,[3860]=20,[3859]=20,[3577]=20,[248710]=5,[4387]=20,[10559]=20,[10560]=20,[10561]=20,[248711]=5,[14048]=20,[8172]=20,[248712]=5,[11371]=20,[6037]=20,[12359]=20,[248713]=5,[15994]=20,[18631]=20,[16000]=20,[248765]=1,[248766]=1,[248767]=1,[248768]=1,[248770]=1,[248771]=1,[248772]=1,[248773]=1,[783]=20,[4289]=20,[2880]=10,[4232]=20,[4235]=20,[3857]=20,[10505]=20,[7912]=20,[8169]=20,[8150]=20},
 }
+-- making a bundle's item: { item, profession, skill, how many it makes, { { reagent, n }, ... } }; vendor: a reagent's price at a vendor
+D.waylaid.recipes = {
+  { 4231, "Leatherworking", 30, 1, { { 783, 1 }, { 4289, 1 } } },
+  { 2996, "Tailoring", 1, 1, { { 2589, 2 } } },
+  { 2840, "Mining", 1, 1, { { 2770, 1 } } },
+  { 3576, "Mining", 65, 1, { { 2771, 1 } } },
+  { 2841, "Mining", 65, 2, { { 2840, 1 }, { 3576, 1 } } },
+  { 4359, "Engineering", 30, 1, { { 2840, 1 } } },
+  { 4361, "Engineering", 50, 1, { { 2840, 2 }, { 2880, 1 } } },
+  { 4363, "Engineering", 65, 1, { { 4359, 2 }, { 2840, 1 }, { 2589, 2 } } },
+  { 2997, "Tailoring", 55, 1, { { 2592, 3 } } },
+  { 4305, "Tailoring", 100, 1, { { 4306, 4 } } },
+  { 4233, "Leatherworking", 75, 1, { { 4232, 1 }, { 4289, 1 } } },
+  { 2842, "Mining", 75, 1, { { 2775, 1 } } },
+  { 3575, "Mining", 125, 1, { { 2772, 1 } } },
+  { 4371, "Engineering", 105, 1, { { 2841, 2 }, { 2880, 1 } } },
+  { 4375, "Engineering", 125, 1, { { 2841, 2 }, { 2592, 1 } } },
+  { 4382, "Engineering", 145, 1, { { 2841, 2 }, { 2319, 1 }, { 2592, 1 } } },
+  { 10558, "Engineering", 150, 3, { { 3577, 1 } } },
+  { 3577, "Mining", 155, 1, { { 2776, 1 } } },
+  { 4339, "Tailoring", 140, 1, { { 4338, 5 } } },
+  { 4236, "Leatherworking", 125, 1, { { 4235, 1 }, { 4289, 3 } } },
+  { 3860, "Mining", 175, 1, { { 3858, 1 } } },
+  { 3859, "Mining", 165, 1, { { 3575, 1 }, { 3857, 1 } } },
+  { 4387, "Engineering", 160, 1, { { 3575, 2 } } },
+  { 10559, "Engineering", 195, 1, { { 3860, 3 } } },
+  { 10560, "Engineering", 200, 1, { { 3860, 1 }, { 4338, 1 }, { 10505, 1 } } },
+  { 10505, "Engineering", 175, 1, { { 7912, 2 } } },
+  { 10561, "Engineering", 215, 1, { { 3860, 3 } } },
+  { 14048, "Tailoring", 205, 1, { { 14047, 5 } } },
+  { 8172, "Leatherworking", 175, 1, { { 8169, 1 }, { 8150, 1 } } },
+  { 6037, "Mining", 230, 1, { { 7911, 1 } } },
+  { 12359, "Mining", 250, 1, { { 10620, 1 } } },
+}
+D.waylaid.vendor = {[2880]=100,[3857]=500,[4289]=50}
 D.waylaid.herbs = {2447,765,2449,785,2450,3820,2453,3355,3369,3356,3357,3818,3821,3358,3819,4625,8831,8836,13464,8838,8839,8845,8846,13463,13465,13466,13467}
 D.waylaid.terms = {
+  { "Cloth", {2592,4306,4338,14047,2996,2997,4305,14048,2589} },
   { "Shard", {10978,11084,11138,11139,11177,11178,14343,14344} },
-  { "Cloth", {2592,4306,4338,14047,2996,2997,4305,14048} },
+  { "Hide", {4231,4233,4236,8172,783,4232,4235,8169} },
   { "Copper", {2770,2840,4359,4361,4363} },
   { "Silver", {2775,7911,2842,6037,18631} },
   { "Iron", {2772,11370,3575,4387,11371} },
   { "Leather", {2318,2319,4234,4304,8170} },
-  { "Cured", {4231,4233,4236,8172} },
   { "Dust", {10940,11083,11137,11176} },
   { "Essence", {10939,11082,11135,11175} },
   { "Thorium", {10620,12359,15994,16000} },
   { "Bronze", {2841,4371,4375,4382} },
   { "Mithril", {3858,3860,10559,10561} },
   { "Gold", {2776,10558,3577} },
+  { "Solid", {10505,7912} },
   { "Tin Ore", {2771} },
   { "Tin Bar", {3576} },
   { "of Mageweave", {4339} },
+  { "Deeprock", {8150} },
   { "Steel Bar", {3859} },
   { "Unstable Trigger", {10560} },
 }
