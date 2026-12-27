@@ -661,6 +661,13 @@ local function favorRun(cfg)
 			if plan and plan.favor and not plan.reason then p[#p + 1] = 'expected no plan' end
 			return report(cfg.name, world, p)
 		end
+		if cfg.expectUnknown then
+			u.scan:Click(); world.Run(240) -- (again: said once all the same)
+			local said = 0
+			for _, l in ipairs(world.printed) do if l:find("doesn't know it", 1, true) then said = said + 1; if not l:find(tostring(cfg.expectUnknown), 1, true) then p[#p + 1] = 'wrong crate said to be unknown: ' .. l end end end
+			if said ~= 1 then p[#p + 1] = ('an unknown crate was said %d times, not once'):format(said) end
+			plan, summary = planOf(world), strip(u.summary:GetText())
+		end
 		if not (plan and plan.favor) then p[#p + 1] = 'no Favor plan: ' .. summary:gsub('\n', ' / '); return report(cfg.name, world, p) end
 		local fp = plan.favor
 		local favorBefore, moneyBefore = P.favor, P.money
@@ -736,6 +743,12 @@ for _, side in ipairs(SIDES) do
 			for id in pairs(made) do for _, l in ipairs(world.AH.listings[id] or {}) do l.price = (l.price or 100) * 20 end end
 		end })
 	favorRun({ name = side .. ' favor: 100, the quests never offered', faction = side, level = 60, node = cap, want = 100, noChain = true, shortBy = 25 })
+	-- a crate a patch brings (its id free in today's client) is said, once; the plain unread Waylaid Crate is not
+	favorRun({ name = side .. ' favor: 200, a crate the addon does not know', faction = side, level = 60, node = cap, want = 200, label = 'done', expectUnknown = 248700,
+		held = function(world)
+			world.names[248700], world.names[248549] = 'Waylaid Crate: Elite Herbs', 'Waylaid Crate'
+			world.AH.List(248700, 100, 5, 'commodity'); world.AH.List(248549, 100, 5, 'commodity')
+		end })
 	favorRun({ name = side .. ' favor: German client', faction = side, level = 60, node = cap, want = 200, label = 'done', locale = 'deDE' })
 	favorRun({ name = side .. ' favor: no crates up', faction = side, level = 60, node = cap, want = 200, label = 'done', market = { noCrates = true }, expectNoPlan = true })
 end

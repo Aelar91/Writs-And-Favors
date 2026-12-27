@@ -91,11 +91,25 @@ function nextQuery()
 	end)
 end
 
+function Scan.Unknown(id)
+	if id == 248549 then return end
+	db.unknownCrates = db.unknownCrates or {}
+	if db.unknownCrates[id] then return end
+	local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+	if not name then return end -- (not loaded yet: the next scan)
+	db.unknownCrates[id] = name
+	ns.Log(('scan: a crate not in our data: %d %s'):format(id, name))
+	if name:find('^Waylaid Crate') then
+		print(('|cffffc840Writs and Favors|r: "%s" (item %d) is on the Auction House and this version doesn\'t know it, so plans leave it out. Please report it.'):format(name, id))
+	end
+end
+
 local function readBrowse()
 	local job = waiting
 	local seen = {}
 	for _, r in ipairs(C_AuctionHouse.GetBrowseResults() or {}) do
 		local id = r.itemKey and r.itemKey.itemID
+		if id and job.crates and not job.want[id] then Scan.Unknown(id) end
 		if id and job.want[id] and (r.minPrice or 0) > 0 then
 			local p = seen[id] and db.prices[id]
 			if p then

@@ -1011,7 +1011,7 @@ function favorPlan(o, make)
 		end
 	end
 	clear()
-	local TAIL = 60
+	local TAIL, NEAR = 320, 60
 	local ends = {}
 	local function endings()
 		local units5, few, best = max(0, ceil((o.need - got) / 5)), max(0, count - n), {}
@@ -1038,7 +1038,7 @@ function favorPlan(o, make)
 			end
 		end
 		if not w[few][units5] then return end
-		local e, k, u = { total = worthAll + w[few][units5], at = #steps }, few, units5
+		local e, k, u = { total = worthAll + w[few][units5], at = #steps, near = units5 <= NEAR / 5 }, few, units5
 		while k > 0 or u > 0 do
 			local x = by[k][u]
 			e[#e + 1] = x
@@ -1064,13 +1064,17 @@ function favorPlan(o, make)
 		prune()
 		local kept, total = listed(), worthAll
 		table.sort(ends, function(a, b) if a.total ~= b.total then return a.total < b.total end return a.at < b.at end)
-		for i = 1, min(4, #ends) do
-			local l = {}
-			for j = 1, ends[i].at do l[j] = greedy[j] end
-			for _, x in ipairs(ends[i]) do l[#l + 1] = x end
-			if again(l) then
-				prune()
-				if got >= o.need and n >= count and worthAll < total then kept, total = listed(), worthAll end
+		local tries = { [true] = 4, [false] = 4 }
+		for i = 1, #ends do
+			local near, l = ends[i].near, {}
+			if tries[near] > 0 then
+				tries[near] = tries[near] - 1
+				for j = 1, ends[i].at do l[j] = greedy[j] end
+				for _, x in ipairs(ends[i]) do l[#l + 1] = x end
+				if again(l) then
+					prune()
+					if got >= o.need and n >= count and worthAll < total then kept, total = listed(), worthAll end
+				end
 			end
 		end
 		again(kept)

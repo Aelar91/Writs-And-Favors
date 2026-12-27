@@ -1816,6 +1816,7 @@ local function debugDump()
 			say(('  %s x%d: money %s (%s), Favor %s (%d)'):format(k, b.n, Plan.Money(b.money / b.n), Plan.Money(b.em or 0), b.fn > 0 and ('%.1f'):format(b.favor / b.fn) or '?', b.ef or 0))
 		end
 	end
+	for id, name in pairs(db.unknownCrates or {}) do say(('crate not in our data: %d %s'):format(id, name)) end
 	local log = db.log or {}
 	for k = math.max(1, #log - 9), #log do say('  ' .. log[k]) end
 end

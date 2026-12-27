@@ -10,6 +10,8 @@ Brought up to date with Blizzard's December changes, and cheaper plans for both 
 - **An off switch.** Some players report that "You're Hired!" isn't offered or doesn't finish. Turn the two quests off in `/writs options` and plans go without them. The addon tells you if the hand-in isn't offering it.
 - **Cheaper Favor.** Plans used to take crates by the best price per Favor until they passed the goal, often well past it. Now the last crates are chosen by what they cost, and none is bought that the goal doesn't need. The smaller the amount of Favor, the bigger the saving.
 - **Make it yourself.** With Mining, Engineering, Leatherworking or Tailoring, plans can buy ore, cloth or leather and have you make the bars, bolts or parts, where that saves at least 5%. The plan says what to make and what to get from a vendor. There is an option to turn it off.
+- **40 Linen Cloth fills the Apprentice Textiles crate.** It was left out because a beta guide said it didn't work; tested in game, it does.
+- **New crates are noticed.** If a scan finds a Waylaid Crate the addon doesn't know, it says so in chat instead of ignoring it.
 - **Favor plans count "You're Hired!"**, 25 Favor, when it makes the plan cheaper.
 - **Fixed: Forged Delivery Receipts looked cheaper than they are.** The money crates pay back was taken off their cost twice, so plans could pick receipts where writs cost less.
 - Fixed: the Shipping Label's crate cost now counts in what the hand-ins pay back, and the guide has a step to fill it.
