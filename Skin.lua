@@ -17,14 +17,42 @@ S.colors = {
 local C = S.colors
 
 local font
+local function resolves(path, size)
+	if type(path) ~= 'string' or path == '' then return false end
+	local host = UIParent
+	if not host or not host.CreateFontString then return true end
+	local probe = host:CreateFontString(nil, 'OVERLAY')
+	local ok, res = pcall(probe.SetFont, probe, path, size or 12, '')
+	probe:Hide()
+	if not ok then return false end
+	return res ~= false
+end
+
 function S.Font()
 	if font then return font end
 	local lsm = LibStub and LibStub('LibSharedMedia-3.0', true)
 	local f = lsm and lsm:Fetch('font', 'Expressway', true)
+	if not f and type(EllesmereUI) == 'table' then f = EllesmereUI.EXPRESSWAY end
 	local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-	if not f and loaded and loaded('EllesmereUI') then f = 'Interface\\AddOns\\EllesmereUI\\media\\fonts\\Expressway.TTF' end
+	if not f and loaded and loaded('EllesmereUI') then
+		for _, path in ipairs({
+			'Interface\\AddOns\\EllesmereUI\\media\\fonts\\EUI Highway.ttf',
+			'Interface\\AddOns\\EllesmereUI\\media\\fonts\\Expressway.TTF',
+		}) do
+			if resolves(path) then f = path; break end
+		end
+	end
+	if f and not resolves(f) then f = nil end
 	font = f or STANDARD_TEXT_FONT
 	return font
+end
+
+function S.SetFont(fs, size, flags)
+	size, flags = size or 12, flags or ''
+	local ok, res = pcall(fs.SetFont, fs, S.Font(), size, flags)
+	if ok and res ~= false then return true end
+	pcall(fs.SetFont, fs, STANDARD_TEXT_FONT, size, flags)
+	return false
 end
 
 function S.Box(f, bg, border)
@@ -60,7 +88,7 @@ S.Settle = settle
 
 function S.Text(parent, size, color, justify)
 	local t = parent:CreateFontString(nil, 'OVERLAY')
-	if not t:SetFont(S.Font(), size or 12, '') then t:SetFont(STANDARD_TEXT_FONT, size or 12, '') end
+	S.SetFont(t, size or 12, '')
 	fresh[#fresh + 1] = t
 	if not waiting and C_Timer and C_Timer.After then waiting = true; C_Timer.After(0.1, settle) end
 	local c = color or C.text
